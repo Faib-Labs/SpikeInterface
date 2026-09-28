@@ -620,7 +620,9 @@ async def test_splash_leaves_on_its_own_timer(monkeypatch):
     # key must not dismiss twice.
     from conftest import FakeController
 
-    monkeypatch.setattr(spike_app.SplashScreen, "SECONDS", 0.1)
+    # 1.0 s, not shorter: on a loaded machine a 0.1 s timer fired before the first
+    # assert and failed it (Windows audit 2026-09-28); _wait's 5 s budget covers it.
+    monkeypatch.setattr(spike_app.SplashScreen, "SECONDS", 1.0)
     app = spike_app.SpikeApp(FakeController(), splash=True)
     async with app.run_test(size=(110, 40)) as pilot:
         await pilot.pause()
