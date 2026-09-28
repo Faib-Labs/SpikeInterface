@@ -1345,7 +1345,10 @@ class MenuController:
             err = curation.anchor_error(record, sorter)
             if err:
                 return False, err
-            curation.add_label(record, unit_id, label, source="tui")
+            # The view's queue ids are strings ("4"); the sort's may be ints. Resolve
+            # against the ids the record holds; an unknown id passes through to be refused.
+            uid = curation._match_unit(record["curation"]["unit_ids"], unit_id)
+            curation.add_label(record, unit_id if uid is None else uid, label, source="tui")
             curation.save_record(record, curation.sort_paths(sorter)["record"])
         except Exception as e:  # noqa: BLE001 - one honest line, never a crash
             return False, f"labelling unit {unit_id} failed: {e}"

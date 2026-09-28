@@ -645,6 +645,21 @@ def test_label_unit_writes_a_tui_verdict_that_survives_a_relaunch(monkeypatch, t
     assert next(u for u in st["units"] if u["unit"] == 1)["label_method"] == "tui"
 
 
+def test_label_unit_accepts_the_string_id_4_judge_sends(monkeypatch, tmp_path):
+    # 4 Judge's queue is an OptionList, whose option ids are always strings, so the
+    # view sends "1" for int unit 1. Found on the Windows audit (2026-09-28): every
+    # `g`/`m`/`n`/`u` on a real sort failed with "unit '1' is not in this sort".
+    import curation
+
+    c, paths = _triage_controller(monkeypatch, tmp_path)
+    ok, msg = c.label_unit("1", "good")
+    assert ok, msg
+    record = json.loads(paths["record"].read_text(encoding="utf-8"))
+    assert curation.label_of(record, 1) == "good"
+    assert record["curation"]["manual_labels"][0]["unit_id"] == 1   # the sort's own id
+    assert not c.label_unit("99", "good")[0]                        # still refuses a stranger
+
+
 def test_triage_refuses_a_record_written_against_another_sort(monkeypatch, tmp_path):
     """Unit ids are not stable across re-sorts: a record for a different run is
     refused, its labels are NOT shown against these units, and nothing is written."""

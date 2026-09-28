@@ -520,7 +520,8 @@ def check_judge(ctx):
         raise Fail(st.get("empty") or "the Judge queue is empty")
     picks = list(zip([u["unit"] for u in units[:2]], ("good", "MUA")))
     for uid, label in picks:
-        ok, msg = c.label_unit(uid, label)
+        # str(): 4 Judge sends its OptionList's string ids, so label exactly as it does
+        ok, msg = c.label_unit(str(uid), label)
         if not ok:
             raise Fail(f"label_unit({uid}, {label}): {msg}")
     record = curation.load_record(c.active_sorter)
