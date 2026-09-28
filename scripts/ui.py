@@ -300,6 +300,29 @@ HELP_TOPICS = [
 ]
 
 
+def stdin_is_terminal() -> bool:
+    """True when stdin is a real interactive terminal - the gate for prompts and
+    for opening a browser.
+
+    Not plain ``sys.stdin.isatty()``: on Windows that is True for NUL (a character
+    device), so a child started with ``stdin=subprocess.DEVNULL`` - how the app and
+    the harness run every command - would count as interactive. A console handle
+    answers GetConsoleMode; NUL does not.
+    """
+    try:
+        if sys.stdin is None or not sys.stdin.isatty():
+            return False
+        if sys.platform != "win32":
+            return True
+        import ctypes
+        import msvcrt
+
+        handle = msvcrt.get_osfhandle(sys.stdin.fileno())
+        return bool(ctypes.windll.kernel32.GetConsoleMode(handle, ctypes.byref(ctypes.c_ulong())))
+    except Exception:  # noqa: BLE001 - no usable stdin is not a terminal
+        return False
+
+
 def set_accent(color: str) -> None:
     """Set the UI accent colour (any rich/prompt_toolkit colour, e.g. a hex)."""
     global ACCENT
@@ -700,7 +723,7 @@ def select(title, options, default: int = 0, _input=None, _output=None):
     if not options:                       # nothing to choose -> treat as a cancel
         return None
     default = max(0, min(default, len(options) - 1))
-    interactive = _input is not None or (_PT and sys.stdin.isatty())
+    interactive = _input is not None or (_PT and stdin_is_terminal())
     if not interactive:
         return _select_typed(title, options, default)
 
@@ -782,7 +805,7 @@ def dashboard_menu(header, pipeline, infos, active: int = 0, actions=(), default
     """
     active = max(0, min(active, len(infos) - 1))
     default = max(0, min(default, len(actions) - 1))
-    interactive = _input is not None or (_PT and sys.stdin.isatty())
+    interactive = _input is not None or (_PT and stdin_is_terminal())
     if not interactive:
         banner(header)
         for i, info in enumerate(infos):

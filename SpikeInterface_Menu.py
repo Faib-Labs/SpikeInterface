@@ -482,7 +482,7 @@ def action_phy(args) -> bool:
 
 
 def _open_in_browser(uri: str) -> None:
-    if sys.stdin.isatty():
+    if ui.stdin_is_terminal():
         try:
             if not webbrowser.open(uri):
                 ui.note("(could not open a browser automatically - open the link above)")
@@ -531,7 +531,7 @@ def action_report(args) -> bool:
     uri = out.resolve().as_uri()
     ui.done(f"Report written → {out}")
     ui.link("Open it:", uri)
-    if sys.stdin.isatty():          # piped/CI runs never open one - don't claim to
+    if ui.stdin_is_terminal():      # piped/CI runs never open one - don't claim to
         ui.note("Opening it in your browser…")
     _open_in_browser(uri)
     return True
@@ -2061,7 +2061,7 @@ def _manage_sorters_typed(args, use_docker: bool) -> None:
 
 def _menu(args) -> int:
     """Interactive front door: Textual dashboard if possible, else typed fallback."""
-    if not sys.stdin.isatty():
+    if not ui.stdin_is_terminal():
         ui.note("(non-interactive stdin -> building the report)")
         return 0 if DISPATCH["report"](args) else 1
 

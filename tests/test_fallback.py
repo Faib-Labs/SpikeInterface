@@ -109,3 +109,17 @@ def test_help_has_probe_topic():
     import ui
     keys = [k for k, _t, _b in ui.HELP_TOPICS]
     assert "probe" in keys
+
+
+def test_stdin_is_terminal_is_false_for_a_devnull_stdin():
+    # On Windows `sys.stdin.isatty()` is True for NUL (a character device), so every
+    # "not a terminal" gate opened browsers from app children and CI runs (Windows
+    # audit 2026-09-28). The helper must say False for stdin=DEVNULL on every OS.
+    import subprocess
+
+    probe = ("import sys; sys.path.insert(0, 'scripts'); import ui; "
+             "print(ui.stdin_is_terminal())")
+    r = subprocess.run([sys.executable, "-c", probe], stdin=subprocess.DEVNULL,
+                       capture_output=True, text=True, cwd=ROOT, timeout=60)
+    assert r.returncode == 0, r.stderr[-800:]
+    assert r.stdout.strip() == "False"
