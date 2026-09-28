@@ -35,6 +35,26 @@ public class SpikeWin {
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n);
+    public delegate bool EnumProc(IntPtr h, IntPtr p);
+    [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc f, IntPtr p);
+    // Every visible top-level window whose title contains `title`. Get-Process
+    // reports one MainWindowHandle per process, and a running Windows Terminal
+    // hosts all its windows in one process - so that could name a different window.
+    public static IntPtr Find(string title) {
+        IntPtr found = IntPtr.Zero;
+        EnumWindows((h, p) => {
+            if (!IsWindowVisible(h)) return true;
+            var sb = new System.Text.StringBuilder(512);
+            GetWindowText(h, sb, 512);
+            if (sb.ToString().Contains(title)) { found = h; return false; }
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
 }
 "@
 [void][SpikeWin]::SetProcessDPIAware()        # real pixels on scaled displays
@@ -47,8 +67,11 @@ $title = "SpikeAudit"
 $before = @(Get-Process -Name WindowsTerminal, conhost, cmd -ErrorAction SilentlyContinue |
             ForEach-Object { $_.Id })
 if (Get-Command wt.exe -ErrorAction SilentlyContinue) {
-    $wtArgs = "--title $title --suppressApplicationTitle --size $Width,$Height -d `"$repo`" " +
-              "cmd /c uv run python SpikeInterface_Menu.py"
+    # -w new: its own window, never a tab in a Windows Terminal already open.
+    # Window options (-w, --size) go before the new-tab subcommand: after a tab
+    # option, Windows Terminal 1.24 rejects --size ("argument was not expected").
+    $wtArgs = "-w new --size $Width,$Height new-tab --title $title --suppressApplicationTitle " +
+              "-d `"$repo`" cmd /c uv run python SpikeInterface_Menu.py"
     Start-Process wt.exe -ArgumentList $wtArgs
     $host_name = "WindowsTerminal"
 } else {
@@ -58,10 +81,8 @@ if (Get-Command wt.exe -ErrorAction SilentlyContinue) {
 
 function Find-Window {
     for ($i = 0; $i -lt 60; $i++) {
-        $p = Get-Process -ErrorAction SilentlyContinue |
-             Where-Object { $_.MainWindowTitle -like "*$title*" -and $_.MainWindowHandle -ne 0 } |
-             Select-Object -First 1
-        if ($p) { return $p.MainWindowHandle }
+        $h = [SpikeWin]::Find($title)
+        if ($h -ne [IntPtr]::Zero) { return $h }
         Start-Sleep -Milliseconds 500
     }
     throw "could not find the '$title' window ($host_name) - is it open?"
@@ -89,6 +110,10 @@ function Press([string]$keys, [double]$wait = 1.5) {
     $h = Find-Window
     [void][SpikeWin]::SetForegroundWindow($h)
     Start-Sleep -Milliseconds 200
+    # SendKeys types into whatever has focus: never into anything but the app
+    if ([SpikeWin]::GetForegroundWindow() -ne $h) {
+        throw "the '$title' window did not come to the front; not sending '$keys' elsewhere"
+    }
     [System.Windows.Forms.SendKeys]::SendWait($keys)
     Start-Sleep -Milliseconds ([int]($wait * 1000))
 }
