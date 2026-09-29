@@ -20,6 +20,11 @@ import sort_summary as _ss  # noqa: E402 - SI-free import; the fake quotes its w
 
 import journey  # noqa: E402 - pure; the one action table the palette lists
 import settings as user_settings  # noqa: E402 - pure; the one settings schema
+import ui  # noqa: E402
+
+# The view picks classic-console glyphs by sniffing the terminal (ui.legacy_console);
+# tests and snapshot baselines must not depend on which terminal ran pytest.
+ui.set_legacy_glyphs(False)
 
 ACTIONS = journey.ACTIONS
 
@@ -404,6 +409,9 @@ class FakeController:
 
     def open_data_folder(self):
         return self.open_path(self.data_report.get("data_dir"))
+
+    def gpu_note(self) -> str:
+        return "GPU sorters (Kilosort4 and others) are listed in m, not offered yet."
 
     def startup_checklist(self) -> list:
         return [(True, "recording", "PFCM7"), (True, "probe", self.probe_info["label"])]

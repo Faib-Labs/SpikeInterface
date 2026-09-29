@@ -76,7 +76,7 @@ async def test_sort_progress_screen_renders_events(make_app):
         assert ("13" in body or "Done" in body)
         assert screen._state["done"]["ok"] is True
         foot = screen.query_one("#sortfoot").render().plain
-        assert "Enter" in foot
+        assert "close" in foot
 
 
 class _LiveSortScreen(menu_app.SortProgressScreen):
@@ -141,8 +141,9 @@ async def test_sort_progress_renders_summary_card_and_note(make_app):
         # D2: completion renders the RESULT CARD, not a bare Done line. This run
         # carries a metrics-failure note, so the analyzer is GONE - the card must
         # not offer report/GUI chaining (F2), only the close.
-        assert "7 units" in body and "r build the report" not in body
-        assert "↵ close" in body
+        foot = screen.query_one("#sortfoot").render().plain
+        assert "7 units" in body and "r build the report" not in body + foot
+        assert "↵ close" in foot
         assert "quality metrics failed" in body          # non-fatal caveat surfaced
 
 
@@ -439,12 +440,15 @@ async def test_sort_result_card_shows_numbers_and_durations(make_app):
         body = screen.query_one("#sortbody").render().plain
         assert "14 units" in body and "9 pass the quality rule" in body
         assert "noise floor 4.02 µV" in body and "expected" in body
-        assert "0:15" in body                                   # emitter elapsed
         assert "partial: first 30 s of 132 s" in body           # honest window
         assert "0.1 s" in body                                  # per-phase duration
-        assert "r build the report" in body and "i inspect in GUI" in body
+        foot = screen.query_one("#sortfoot").render().plain
+        assert "r build the report" in foot and "i inspect in GUI" in foot
         title = screen.query_one("#sorttitle").render().plain
         assert "tridesclous2" in title and "quick test" in title
+        # One clock (F4: header 0:45 vs card 0:43): the header shows the emitter's
+        # elapsed once the run ends, and the card does not restate a time.
+        assert "0:15" in title and "0:15" not in body
 
 
 async def test_sort_zero_units_is_amber_with_fix(make_app):
@@ -575,8 +579,8 @@ async def test_chain_suppressed_when_analyzer_missing(make_app):
                              "out": "outputs/simple",
                              "note": "quality metrics failed: boom"})
         await pilot.pause()
-        body = screen.query_one("#sortbody").render().plain
-        assert "r build the report" not in body and "↵ close" in body
+        foot = screen.query_one("#sortfoot").render().plain
+        assert "r build the report" not in foot and "↵ close" in foot
         await pilot.press("r")            # must be a no-op
         await pilot.pause()
         assert app.screen is screen
@@ -594,7 +598,7 @@ async def test_chain_suppressed_when_analyzer_missing(make_app):
                               "out": "outputs/simple", "note": None})
         await pilot.pause()
         body = screen2.query_one("#sortbody").render().plain
-        assert "r build the report" not in body
+        assert "r build the report" not in screen2.query_one("#sortfoot").render().plain
         assert "partial: first 30 s" in body          # F8: window fact on amber too
         await pilot.press("i")
         await pilot.pause()
@@ -683,7 +687,7 @@ async def test_chain_suppression_states_name_why(make_app):
                              "note": "quality metrics failed: boom"})
         await pilot.pause()
         body = screen.query_one("#sortbody").render().plain
-        assert "r build the report" not in body
+        assert "r build the report" not in screen.query_one("#sortfoot").render().plain
         assert "quality metrics failed" in body   # the why, on the card
 
 

@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+from pathlib import Path
 from time import monotonic
 from typing import Protocol
 
@@ -52,7 +53,6 @@ _MARK = {"done": ("✓", GREEN), "warn": ("!", AMBER), "todo": ("·", MUTED)}
 _LABEL_STYLE = {"good": GREEN, "MUA": AMBER, "noise": MUTED, "unsure": SEC}
 _LABEL_GLYPH = {"good": "●", "MUA": "◆", "noise": "×", "unsure": "○"}
 _TRIAGE_KEYS = (("g", "good"), ("m", "MUA"), ("n", "noise"), ("u", "unsure"))
-SPARK = "▁▂▃▄▅▆▇█"
 
 
 class Controller(Protocol):
@@ -112,6 +112,7 @@ class Controller(Protocol):
     def startup_checklist(self) -> list: ...
     def units_page_exists(self) -> bool: ...
     def open_units(self, unit=None) -> "tuple[bool, str]": ...
+    def gpu_note(self) -> str: ...     # sorters.gpu_note(): why GPU sorters are / aren't listed
     # the sorter catalog, Docker and the reused modals
     def set_active_by_name(self, name: str) -> bool: ...
     def saved_sorters(self) -> list: ...
@@ -137,34 +138,58 @@ class Controller(Protocol):
 # --------------------------------------------------------------------------- #
 # Pure painters (Text in, Text out - unit-testable without an app)
 # --------------------------------------------------------------------------- #
-def chip(key: str, style: str = f"bold {CHIP_FG} on {CHIP_BG}") -> Text:
+def chip(key: str, style: str = f"bold {CHIP_FG} on {CHIP_BG}", pad: bool = True) -> Text:
+    key = ui.glyph("enter") if key == "↵" else key
     t = Text()
-    t.append(f" {key} ", style=style)
+    t.append(f" {key} " if pad else key, style=style)
     return t
 
 
+def _fit(t: Text, width: int) -> Text:
+    """``t`` cut to ``width`` the one way every surface cuts (``ui.ellipsize``):
+    at a word boundary, with an ellipsis."""
+    cut = ui.ellipsis_cut(t.plain, width)
+    if cut is not None:
+        t.truncate(cut)
+        t.append(ui.ELLIPSIS, style=MUTED)
+    return t
+
+
+def _flow(parts, gap: int, width: int) -> "list[Text]":
+    lines, used = [Text(no_wrap=True)], 0
+    for p in parts:
+        if used and used + gap + len(p) > width:
+            lines.append(Text(no_wrap=True))
+            used = 0
+        if used:
+            lines[-1].append(" " * gap)
+            used += gap
+        lines[-1].append_text(p)
+        used += len(p)
+    return lines
+
+
 def key_line(items, width: int) -> Text:
-    """The pane's key line: every key the pane accepts, as a chip + a word. When the
-    width runs out, trailing items drop whole (never half a label); the first items
-    are the pane's own, the last are the app-wide ones that Help also lists."""
-    parts = []
-    for k, label in items:
-        t = chip(k)
-        t.append(f" {label}", style=SEC)
-        parts.append(t)
-    for gap in ("   ", "  "):
-        out, used = Text(no_wrap=True), 0
-        for i, p in enumerate(parts):
-            need = len(p) + (len(gap) if i else 0)
-            if used + need > width:
-                break
-            if i:
-                out.append(gap)
-            out.append_text(p)
-            used += need
-        else:
-            return out
-    return out
+    """The pane's key line: every key the pane accepts, as a chip + a word, and
+    none ever dropped (GOAL_V2). One line when it fits; else it wraps onto a
+    second line, whole items only; tighter still, the chips lose their padding
+    (the compact form) and the line wraps as often as it must. The first items
+    are the pane's own, the last the app-wide ones that Help also lists."""
+    def parts(pad):
+        out = []
+        for k, label in items:
+            t = chip(k, pad=pad)
+            t.append(f" {label}", style=SEC)
+            out.append(t)
+        return out
+
+    for pad, gap, most in ((True, 3, 1), (True, 2, 1), (True, 2, 2), (False, 2, 99)):
+        lines = _flow(parts(pad), gap, width)
+        if len(lines) <= most:
+            break
+    for ln in lines:
+        ln.truncate(width)            # only a single item wider than the screen
+    return Text("\n").join(lines)
 
 
 def rail_lines(stages, current: int, accent: str, width: int) -> "tuple[Text, Text]":
@@ -189,7 +214,7 @@ def rail_lines(stages, current: int, accent: str, width: int) -> "tuple[Text, Te
             top.append(label[:2], style=f"bold {color}")
             top.append(label[2:], style="bold" if s["mark"] != "todo" else MUTED)
         room = (len(label) + gap - 1) if i < 5 else max(1, width - x0 - 1)
-        caption = (s.get("caption") or "")[:max(0, room)]
+        caption = ui.ellipsize(s.get("caption") or "", room)
         cap.append(" " * max(0, x0 + 1 - len(cap)))
         cap.append(caption, style=MUTED)
         if i < 5:
@@ -252,7 +277,7 @@ def bar_rows(counts, rows: int, color: str, hot: int = 0, hot_color: str = AMBER
         for i, c in enumerate(counts):
             h8 = c / top * rows * 8
             lvl = h8 - (rows - 1 - r) * 8
-            ch = "█" if lvl >= 8 else (SPARK[int(lvl) - 1] if lvl >= 1 else " ")
+            ch = "█" if lvl >= 8 else (ui.glyph("spark")[int(lvl) - 1] if lvl >= 1 else " ")
             t.append(ch, style=hot_color if i < hot else color)
         out.append(t)
     return out
@@ -264,7 +289,8 @@ def spark(values) -> str:
         return ""
     lo, hi = min(vals), max(vals)
     span = (hi - lo) or 1.0
-    return "".join(SPARK[min(7, int((v - lo) / span * 7.999))] for v in vals)
+    blocks = ui.glyph("spark")
+    return "".join(blocks[min(7, int((v - lo) / span * 7.999))] for v in vals)
 
 
 _BOLD_FONT = {
@@ -330,8 +356,7 @@ def _row_text(key: str, title: str, hint: str, width: int, *, disabled=False,
         t.append(note, style=AMBER)
     elif hint:
         t.append(hint, style=MUTED)
-    t.truncate(max(8, width))
-    return t
+    return _fit(t, max(8, width))
 
 
 def _section(label: str) -> Text:
@@ -367,7 +392,7 @@ class InputModal(ModalScreen):
             yield Static(self._help, id="ihelp")
             yield Input(value=self._value, id="ivalue")
             yield Static("", id="ierror")
-            yield Static("↵ save · esc cancel", id="ifoot")
+            yield Static(f"{ui.glyph('enter')} save · esc cancel", id="ifoot")
 
     def on_mount(self) -> None:
         self.query_one(Input).focus()
@@ -419,26 +444,34 @@ class CommandScreen(ModalScreen):
     """Run one child process in-app: its name, a ticking clock, the last lines of
     its output (the full output goes to a log), Esc to cancel, ↵ to close when it
     is done. Dismisses ``(ok, message)``. Used for everything that is not a sort or
-    a report build (those have their own protocol-speaking screens)."""
+    a report build (those have their own protocol-speaking screens).
+
+    A command that writes a JSON result (``report``: reproduce's match report)
+    shows that result, as a table, once it is done - data, never its log's tail.
+    The title and the key line are docked; only the body scrolls, so the way out
+    is always on screen. Paths read relative to this project and wrap at their
+    separators."""
 
     DEFAULT_CSS = """
     CommandScreen { align: center middle; }
     CommandScreen > #dialog { width: 90; max-width: 96%; height: auto; max-height: 90%;
-        border: round $accentcolor; background: $surface; padding: 1 2; }
-    CommandScreen #ctitle { text-style: bold; color: $accentcolor; }
+        border: round $accentcolor; background: $surface; padding: 0 2; overflow-y: auto; }
+    CommandScreen #ctitle { dock: top; text-style: bold; color: $accentcolor; padding: 1 0 0 0; }
     CommandScreen #cbody { height: auto; padding: 1 0 0 0; }
-    CommandScreen #cfoot { color: $text-muted; padding: 1 0 0 0; }
+    CommandScreen #cfoot { dock: bottom; color: $text-muted; padding: 1 0 1 0; }
     """
     BINDINGS = [Binding("escape", "cancel", "Cancel", show=False),
                 Binding("enter", "close", "Close", show=False)]
     _SPIN = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
     TAIL = 8
 
-    def __init__(self, argv: list, title: str, log_path, accent: str):
+    def __init__(self, argv: list, title: str, log_path, accent: str, report=None):
         super().__init__()
         self._argv, self._title, self._log, self._accent = argv, title, log_path, accent
+        self._report = report
         self._proc = None
         self._t0 = monotonic()
+        self._t_end = None
         self._done = None           # (ok, message) once finished
         self._tick = 0
 
@@ -473,11 +506,30 @@ class CommandScreen(ModalScreen):
                 lines = [ln.rstrip() for ln in fh.read().replace("\r", "\n").splitlines()]
         except OSError:
             return []
-        return [ln for ln in lines if ln.strip()][-self.TAIL:]
+        root = str(ui.REPO_ROOT)
+        return [ln.replace(root + os.sep, "").replace(root + "/", "")
+                for ln in lines if ln.strip()][-self.TAIL:]
+
+    def result(self) -> "dict | None":
+        """The command's JSON result, once it wrote one."""
+        import json
+
+        if self._report is None:
+            return None
+        try:
+            return json.loads(Path(self._report).read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001 - not written: the run failed before comparing
+            return None
+
+    def _width(self) -> int:
+        return max(20, min(90, int(self.app.size.width * 0.96)) - 7)
 
     def _repaint(self) -> None:
         self._tick += 1
-        el = int(monotonic() - self._t0)
+        if self._done is not None and self._t_end is None:
+            self._t_end = monotonic()
+        el = int((self._t_end or monotonic()) - self._t0)
+        width = self._width()
         t = Text()
         if self._done is None:
             t.append(self._SPIN[self._tick % len(self._SPIN)] + " ", style=self._accent)
@@ -487,12 +539,19 @@ class CommandScreen(ModalScreen):
             t.append(("✓ done" if ok else "✗ failed " + msg) + f" · {el // 60}:{el % 60:02d}\n",
                      style=f"bold {GREEN if ok else RED}")
         t.append("\n")
-        for ln in self._tail():
-            t.append(ln[:84] + "\n", style=SEC)
-        t.append(f"\nfull output: {self._log}", style=MUTED)
+        data = self.result() if self._done is not None else None
+        if data is not None:
+            t.append_text(reproduce_table(data, width))
+        else:
+            rows = [r for ln in self._tail() for r in ui.wrap(ln, width)]
+            for ln in rows[-(self.TAIL + 4):]:
+                t.append(ln + "\n", style=SEC)
+        t.append("\nfull output\n", style=MUTED)
+        for ln in ui.wrap(ui.display_path(self._log), width):
+            t.append(ln + "\n", style=MUTED)
         self.query_one("#cbody", Static).update(t)
         self.query_one("#cfoot", Static).update(
-            "↵ close" if self._done is not None else "esc cancel")
+            f"{ui.glyph('enter')} close" if self._done is not None else "esc cancel")
 
     def action_cancel(self) -> None:
         if self._done is None and self._proc is not None:
@@ -537,7 +596,7 @@ class SplashScreen(Screen):
             g, col = ("✓", GREEN) if ok else (("·", MUTED) if ok is None else ("!", AMBER))
             t.append(f"  {g}  ", style=f"bold {col}")
             t.append(f"{label:<11}", style=MUTED)
-            t.append(str(text)[:70] + "\n")
+            t.append(ui.ellipsize(str(text), 70) + "\n")
         t.append("\n  press any key", style=MUTED)
         return t
 
@@ -652,7 +711,7 @@ class PaletteScreen(ModalScreen):
             yield Input(placeholder="type part of a name: sort, probe, phy, reproduce…",
                         id="pinput")
             yield OptionList(id="plist")
-            yield Static("↑↓ choose · ↵ run · esc close", id="pfoot")
+            yield Static(f"↑↓ choose · {ui.glyph('enter')} run · esc close", id="pfoot")
 
     def on_mount(self) -> None:
         self._fill("")
@@ -676,11 +735,11 @@ class PaletteScreen(ModalScreen):
             for i, ch in enumerate(a["title"]):
                 t.append(ch, style=f"bold {self._accent}" if i in pos else "")
             where = f"{a['stage']} {STAGE_NAMES[a['stage'] - 1]}" if a.get("stage") else ""
-            t.truncate(30)
+            _fit(t, 30)
             t.append(" " * max(2, 32 - len(t)))
-            t.append(f"{a.get('hint', '')[:21]:<23}", style=MUTED)
+            t.append(f"{ui.ellipsize(a.get('hint', ''), 21):<23}", style=MUTED)
             t.append(where, style=SEC)
-            t.truncate(64)
+            _fit(t, 64)
             ol.add_option(Option(t, id=a["key"]))
         if ol.option_count:
             ol.highlighted = 0
@@ -720,7 +779,7 @@ class SettingsScreen(Screen):
     SettingsScreen #slist { height: 1fr; border: none; padding: 0 1; }
     SettingsScreen #slist:focus { border: none; }
     SettingsScreen #shelp { height: 3; padding: 0 2; }
-    SettingsScreen #sfoot { dock: bottom; height: 2; padding: 0 2; }
+    SettingsScreen #sfoot { dock: bottom; height: auto; padding: 0 2; }
     """
     BINDINGS = [Binding("escape", "close", "Back", show=False),
                 Binding("d", "reset", "Reset", show=False),
@@ -763,7 +822,9 @@ class SettingsScreen(Screen):
             t.append(f"  {r['label']:<30}", style="bold")
             if r["kind"] == "link":
                 t.append(f"{r['value']}", style=self._a._accent)
-                t.append("   ↵ opens its screen", style=MUTED)
+                hint = f"   {ui.glyph('enter')} opens its screen"
+                if len(t) + len(hint) <= width:          # a hint shows whole, or not at all
+                    t.append(hint, style=MUTED)
             else:
                 t.append(f"{r['value']}", style=AMBER if not r["is_default"] else "")
                 if r.get("invalid") is not None:
@@ -771,7 +832,7 @@ class SettingsScreen(Screen):
                              style=RED)
                 elif not r["is_default"]:
                     t.append(f"   default {r['default']}", style=MUTED)
-            t.truncate(width)
+            _fit(t, width)
             ol.add_option(Option(t, id=r["key"]))
         want = next((i for i in range(ol.option_count)
                      if keep is not None and ol.get_option_at_index(i).id == keep), None)
@@ -864,6 +925,76 @@ def _verdict_style(verdict: str) -> str:
     return SEC
 
 
+_REPRO_HEAD = ("criterion", "recorded", "regenerated", "tolerance", "verdict")
+_REPRO_CAPS = (20, 24, 24, 22, 18)
+_REPRO_MINS = (9, 8, 11, 9, 13)     # never narrower than a header or a verdict word
+
+
+def _col_widths(rows, width: int, gap: int = 2) -> "list[int]":
+    """Column widths for the match report: each column as wide as its widest
+    cell (capped), then the widest shrunk first until the table fits ``width``;
+    a cell that no longer fits wraps inside its own column."""
+    w = [min(cap, max(len(r[i]) for r in [_REPRO_HEAD, *rows]))
+         for i, cap in enumerate(_REPRO_CAPS)]
+    while sum(w) + gap * (len(w) - 1) > width:
+        i = max((i for i in range(len(w)) if w[i] > _REPRO_MINS[i]),
+                key=lambda i: w[i], default=None)
+        if i is None:
+            break
+        w[i] -= 1
+    return w
+
+
+def reproduce_table(data: dict, width: int) -> Text:
+    """The reproduce check's match report (runs.py's JSON), criterion by criterion:
+    criterion · recorded · regenerated · tolerance · verdict, the noise-floor canary
+    first, each note under its row, then the verdict. Cells wrap inside their
+    column at word boundaries; nothing is cut."""
+    data = data or {}
+    rep = data.get("report")
+    t = Text()
+    if not rep:
+        t.append("The sort ran, but there was nothing to compare it with.\n", style=AMBER)
+        for ln in ui.wrap("output: " + ui.display_path(data.get("out", "?")), width):
+            t.append(ln + "\n", style=MUTED)
+        return t
+    for label, value in (("recorded run", rep.get("recorded_run")),
+                         ("re-run from its recipe", rep.get("regenerated_run"))):
+        t.append(f"{label:<24}", style=MUTED)
+        t.append(f"{value or '?'}\n", style=SEC)
+    t.append("\n")
+    crit = sorted(rep.get("criteria") or [],
+                  key=lambda c: 0 if str(c.get("name", "")).lower().startswith("noise floor") else 1)
+    rows = [tuple(str(c.get(k, "")) for k in ("name", "recorded", "regenerated", "tolerance",
+                                               "verdict")) for c in crit]
+    widths = _col_widths(rows, width)
+    for i, h in enumerate(_REPRO_HEAD):
+        t.append(h.ljust(widths[i]) + ("  " if i < 4 else "\n"), style=f"bold {SEC}")
+    for c, row in zip(crit, rows):
+        cells = [ui.wrap(v, widths[i]) for i, v in enumerate(row)]
+        canary = row[0].lower().startswith("noise floor")
+        styles = ("bold" if canary else "", "", "", MUTED, _verdict_style(row[4]))
+        for r in range(max(len(x) for x in cells)):
+            for i in range(5):
+                cell = cells[i][r] if r < len(cells[i]) else ""
+                t.append(cell.ljust(widths[i]) + ("  " if i < 4 else ""), style=styles[i])
+            t.append("\n")
+        if c.get("note"):
+            for ln in ui.wrap("↳ " + str(c["note"]), max(10, width - 2)):
+                t.append("  " + ln + "\n", style=MUTED)
+    verdict = rep.get("verdict") or "no comparison"
+    t.append("\nVERDICT  ", style=f"bold {SEC}")
+    t.append(verdict + "\n", style=f"bold {_verdict_style(verdict)}")
+    if rep.get("failed"):
+        for ln in ui.wrap("failed: " + ", ".join(map(str, rep["failed"])), width):
+            t.append(ln + "\n", style=RED)
+    det = rep.get("determinism") or {}
+    if det:
+        for ln in ui.wrap(f"determinism: {det.get('class')} - {det.get('note', '')}", width):
+            t.append(ln + "\n", style=SEC)
+    return t
+
+
 class ReproduceReportScreen(Screen):
     """The match report of one reproduce check, criterion by criterion."""
 
@@ -884,31 +1015,14 @@ class ReproduceReportScreen(Screen):
         yield Static(key_line([("esc", "back")], 60), id="rfoot")
 
     def _body(self) -> Text:
-        rep = self._d.get("report")
         t = Text()
         t.append("REPRODUCE CHECK\n", style=f"bold {self._accent}")
-        if not rep:
-            t.append("\nThe sort ran, but there was nothing to compare it with.\n", style=AMBER)
-            t.append(f"output: {self._d.get('out', '?')}\n", style=MUTED)
-            return t
-        t.append(f"recorded run     {rep.get('recorded_run')}\n", style=SEC)
-        t.append(f"re-run from its recipe  {rep.get('regenerated_run')}\n", style=SEC)
-        t.append(f"output           {self._d.get('out')}\n\n", style=MUTED)
-        t.append(f"{'':2}{'what':<22}{'recorded':<18}{'re-run':<18}{'tolerance':<18}verdict\n",
-                 style=f"bold {SEC}")
-        for c in rep.get("criteria") or []:
-            t.append(f"  {str(c['name'])[:21]:<22}")
-            t.append(f"{str(c['recorded'])[:17]:<18}")
-            t.append(f"{str(c['regenerated'])[:17]:<18}")
-            t.append(f"{str(c['tolerance'])[:17]:<18}", style=MUTED)
-            t.append(f"{c['verdict']}\n", style=_verdict_style(c["verdict"]))
-            if c.get("note"):
-                t.append(f"      {c['note'][:92]}\n", style=MUTED)
+        width = max(40, self.app.size.width - 6)
+        if self._d.get("out"):
+            for ln in ui.wrap("output: " + ui.display_path(self._d["out"]), width):
+                t.append(ln + "\n", style=MUTED)
         t.append("\n")
-        t.append(f"VERDICT  {rep.get('verdict')}\n", style=f"bold {_verdict_style(rep.get('verdict'))}")
-        det = rep.get("determinism") or {}
-        if det:
-            t.append(f"determinism: {det.get('class')} - {det.get('note', '')}\n", style=SEC)
+        t.append_text(reproduce_table(self._d, width))
         return t
 
     def action_close(self) -> None:
@@ -925,7 +1039,7 @@ class RunsScreen(Screen):
     RunsScreen #rlist { height: 12; border: none; padding: 0 1; }
     RunsScreen #rlist:focus { border: none; }
     RunsScreen #rdetail { height: 1fr; padding: 1 2 0 2; }
-    RunsScreen #rfoot { dock: bottom; height: 2; padding: 0 2; }
+    RunsScreen #rfoot { dock: bottom; height: auto; padding: 0 2; }
     """
     BINDINGS = [Binding("escape", "close", "Back", show=False),
                 Binding("c", "make_current", "Make current", show=False),
@@ -971,7 +1085,7 @@ class RunsScreen(Screen):
             n = r.get("noise_uV")
             t.append(f"{n:.2f} µV  " if isinstance(n, (int, float)) else "   -    ", style=SEC)
             if r["reproduced"]:
-                t.append(r["reproduced"][:28], style=_verdict_style(r["reproduced"]))
+                t.append(ui.ellipsize(r["reproduced"], 28), style=_verdict_style(r["reproduced"]))
             ol.add_option(Option(t, id=r["id"]))
         if ol.option_count:
             idx = next((i for i, r in enumerate(self._runs) if r["id"] == keep), None)
@@ -998,8 +1112,7 @@ class RunsScreen(Screen):
             avail = max(20, self.size.width - 20)
             for k, v in rec.get("rows") or []:
                 t.append(f"  {k:<12}", style=MUTED)
-                v = str(v)
-                t.append((v if len(v) <= avail else v[:avail - 1] + "…") + "\n")
+                t.append(ui.ellipsize(str(v), avail) + "\n")
             reps = self._c.reproduce_reports(rid)
             t.append("\nREPRODUCE CHECKS\n", style=f"bold {SEC}")
             if reps:
@@ -1007,8 +1120,8 @@ class RunsScreen(Screen):
                     t.append(f"  {fmt_when(r['when']):<14}", style=MUTED)
                     t.append(f"{r['verdict']}\n", style=_verdict_style(r["verdict"]))
             else:
-                t.append("  none yet - ↵ re-runs this sort from its recipe and compares\n",
-                         style=MUTED)
+                t.append(f"  none yet - {ui.glyph('enter')} re-runs this sort from its recipe "
+                         "and compares\n", style=MUTED)
         elif rid == "legacy":
             t.append("A pre-store sort: it has no recipe to re-run.", style=MUTED)
         self.query_one("#rdetailbody", Static).update(t)
@@ -1041,7 +1154,7 @@ class RunsScreen(Screen):
         rid = self._run_id()
         reps = self._c.reproduce_reports(rid) if rid else []
         if not reps:
-            self._say(False, "no reproduce check for this run yet - press ↵")
+            self._say(False, f"no reproduce check for this run yet - press {ui.glyph('enter')}")
             return
         self.app.push_screen(ReproduceReportScreen(reps[0]["data"], self._a._accent))
 
@@ -1095,7 +1208,7 @@ class HomePane(Pane):
     HomePane #stand { height: auto; }
     HomePane #recent { height: auto; margin: 1 0 0 0; }
     HomePane #pmap { width: 38; height: 1fr; padding: 0 0 0 2;
-        border-left: vkey $panel-lighten-1; }
+        border-left: $divider $panel-lighten-1; }
     HomePane #pmap.hidden { display: none; }
     """
     BINDINGS = [Binding("enter", "go", "Do it", show=False),
@@ -1163,8 +1276,7 @@ class HomePane(Pane):
 
         def row(label, value, mark=None, style=""):
             t.append(f"{label:<12}", style=MUTED)
-            value = str(value)
-            t.append(value if len(value) <= avail else value[:avail - 1] + "…", style=style)
+            t.append(ui.ellipsize(str(value), avail), style=style)
             if mark:
                 g, col = mark
                 t.append(f"  {g}", style=f"bold {col}")
@@ -1228,8 +1340,7 @@ class HomePane(Pane):
         avail = max(20, self.a.size.width - (48 if self.a.size.width >= 92 else 8) - 14 - 2)
         for it in items[:4]:
             t.append(f"{fmt_when(it['when']):<14}", style=MUTED)
-            text = it["text"]
-            t.append((text if len(text) <= avail else text[:avail - 1] + "…") + "\n", style=SEC)
+            t.append(ui.ellipsize(it["text"], avail) + "\n", style=SEC)
         return t
 
     def _pmap(self) -> Text:
@@ -1351,7 +1462,7 @@ class ListPane(Pane):
 class DataPane(ListPane):
     stage = 1
     ROWS = (("f", "folder", "Choose the data folder", "point Spike at another recording", False),
-            ("o", "open_folder", "Open the data folder", "in Finder / Explorer", False),
+            ("o", "open_folder", "Open the data folder", f"in {ui.file_manager()}", False),
             ("e", "explore", "Explore the recording", "figures: LFP, events, rates", True),
             ("t", "traces", "Watch the raw traces", "scroll the signal in a window", True),
             ("v", "verify", "Check the install", "every library and loader", False))
@@ -1365,7 +1476,9 @@ class DataPane(ListPane):
         t = Text()
         t.append("THE RECORDING\n", style=f"bold {SEC}")
         t.append(f"{'folder':<10}", style=MUTED)
-        t.append(f"{dr.get('data_dir', '?')}\n")
+        for i, ln in enumerate(ui.wrap(str(dr.get("data_dir", "?")),
+                                       max(20, self.a.size.width - 17))):
+            t.append((" " * 10 if i else "") + ln + "\n")
         if dr.get("present"):
             t.append(f"{'name':<10}", style=MUTED)
             t.append(f"{dr.get('base')}\n", style="bold")
@@ -1387,7 +1500,7 @@ class DataPane(ListPane):
             t.append(f"{name:<34}", style="" if ok else AMBER)
             t.append(f["label"] + "\n", style=MUTED)
         if dr.get("error") and not dr.get("present"):
-            t.append("\n" + str(dr["error"])[:300] + "\n", style=MUTED)
+            t.append("\n" + ui.ellipsize(str(dr["error"]), 300) + "\n", style=MUTED)
         return t
 
 
@@ -1430,7 +1543,7 @@ class ProbePane(Pane):
     ProbePane #pvals { height: auto; margin: 0 0 1 0; }
     ProbePane #plib { height: 1fr; min-height: 4; border: none; padding: 0; }
     ProbePane #plib:focus { border: none; }
-    ProbePane #pdraw { width: 30; height: 1fr; padding: 0 0 0 2; border-left: vkey $panel-lighten-1; }
+    ProbePane #pdraw { width: 30; height: 1fr; padding: 0 0 0 2; border-left: $divider $panel-lighten-1; }
     ProbePane #pdraw.hidden { display: none; }
     """
     BINDINGS = [Binding("e", "edit", "Edit", show=False),
@@ -1466,15 +1579,15 @@ class ProbePane(Pane):
         keep = self._probe_name() if ol.option_count else self.c.active_probe
         ol.clear_options()
         rows = self.c.probe_catalog()
-        width = self.a.size.width - 40
+        width = self.a.size.width - 5 - (30 if self.a.size.width >= 90 else 0)
         for r in rows:
             t = Text(no_wrap=True)
             t.append("● " if r["active"] else "  ", style=GREEN)
-            t.append(f"{r['label'][:30]:<32}", style="bold" if r["active"] else "")
-            t.append(r["summary"][:max(0, width - 34)], style=MUTED)
-            if r.get("match") == "mismatch":
-                t.append("  ✗ wrong size", style=AMBER)
-            t.truncate(max(20, width))
+            t.append(f"{ui.ellipsize(r['label'], 30):<32}", style="bold" if r["active"] else "")
+            wrong = "  ✗ wrong size" if r.get("match") == "mismatch" else ""
+            t.append(ui.ellipsize(r["summary"], width - 34 - len(wrong)), style=MUTED)
+            t.append(wrong, style=AMBER)
+            _fit(t, max(20, width))
             ol.add_option(Option(t, id=r["name"]))
         idx = next((i for i, r in enumerate(rows) if r["name"] == keep), 0)
         if ol.option_count:
@@ -1496,9 +1609,7 @@ class ProbePane(Pane):
 
         def row(label, value, style=""):
             t.append(f"  {label:<16}", style=MUTED)
-            value = str(value)
-            t.append((value if len(value) <= avail else value[:avail - 1] + "…") + "\n",
-                     style=style)
+            t.append(ui.ellipsize(str(value), avail) + "\n", style=style)
 
         row("name", det["label"], "bold")
         row("id", det["name"])
@@ -1509,7 +1620,8 @@ class ProbePane(Pane):
         for k, v in params.items():
             if isinstance(v, (list, dict)):
                 v = f"{len(v)} values"
-            row(k.replace("_", " "), v, "bold" if det["kind"] not in ("imported", "file") else "")
+            row(_m.probe_param_label(k), v,
+                "bold" if det["kind"] not in ("imported", "file") else "")
         t.append("  derived\n", style=f"bold {SEC}")
         row("contacts", feats.get("n", "?"))
         row("layout", feats.get("layout", "?"))
@@ -1520,7 +1632,7 @@ class ProbePane(Pane):
             AMBER if fits == "mismatch" else GREEN)
         row("saved in", det.get("saved_in", ""), SEC)
         if det.get("note"):
-            row("note", det["note"][:60], SEC)
+            row("note", det["note"], SEC)
         self.query_one("#pvals", Static).update(t)
         draw = Text()
         draw.append("GEOMETRY\n", style=f"bold {SEC}")
@@ -1632,7 +1744,7 @@ class SortPane(Pane):
     SortPane #sorters { height: 1fr; min-height: 4; border: none; padding: 0; }
     SortPane #sorters:focus { border: none; }
     SortPane #snote { height: auto; }
-    SortPane #sright { width: 46; height: 1fr; padding: 0 0 0 2; border-left: vkey $panel-lighten-1; }
+    SortPane #sright { width: 46; height: 1fr; padding: 0 0 0 2; border-left: $divider $panel-lighten-1; }
     """
     BINDINGS = [Binding("f", "full", "Full sort", show=False),
                 Binding("t", "quick", "Quick test", show=False),
@@ -1664,49 +1776,56 @@ class SortPane(Pane):
                 if ol.highlighted is not None and ol.option_count else self.c.active_sorter)
         ol.clear_options()
         infos = [i for i in self.c.infos if i.get("group") in ("ready", "docker")]
-        width = self.a.size.width - 54
+        right = 46 if self.a.size.width >= 100 else 36
+        width = self.a.size.width - 4 - right - 1
         for i in infos:
+            # Columns by priority - the name, its tag, its last result - each shown
+            # whole or not at all, so a narrow list never prints half a word.
             t = Text(no_wrap=True)
             t.append("● " if i.get("active") else "  ", style=GREEN)
-            t.append(f"{i['name'][:15]:<16}", style="bold" if i.get("active") else "")
+            t.append(f"{ui.ellipsize(i['name'], 15):<16}", style="bold" if i.get("active") else "")
             if i.get("recommended"):
                 tag, style = "recommended", self.a._accent
             elif i.get("group") == "docker":
                 tag, style = ("Docker" if i.get("img_present") else "get image"), MUTED
             else:
                 tag, style = "", ""
-            t.append(f"{tag:<12}", style=style)
-            if i.get("present"):
-                t.append(f"{i['units']}u · {i['duration']:.0f} s", style=SEC)
-            else:
-                t.append("not run", style=MUTED)
-            t.truncate(max(20, width))
+            if len(t) + 12 <= width:
+                t.append(f"{tag:<12}", style=style)
+                result, rstyle = ((f"{i['units']}u · {i['duration']:.0f} s", SEC)
+                                  if i.get("present") else ("not run", MUTED))
+                if len(t) + len(result) <= width:
+                    t.append(result, style=rstyle)
             ol.add_option(Option(t, id=i["name"]))
         idx = next((n for n, i in enumerate(infos) if i["name"] == keep), 0)
         if ol.option_count:
             ol.highlighted = idx
-        note = Text("Kilosort4 and other GPU sorters appear on a computer with an NVIDIA GPU.",
-                    style=MUTED)
-        self.query_one("#snote", Static).update(note)
-        self.query_one("#snext", Static).update(self._next())
-        self.query_one("#sright").styles.width = 46 if self.a.size.width >= 100 else 36
+        gpu = getattr(self.c, "gpu_note", None)
+        self.query_one("#snote", Static).update(
+            Text(gpu() if callable(gpu) else "", style=MUTED))
+        self.query_one("#sright").styles.width = right
+        self.query_one("#snext", Static).update(self._next(right - 4))
 
-    def _next(self) -> Text:
+    @staticmethod
+    def _hang(t: Text, lead: str, text: str, width: int, style: str = "",
+              lead_style: str = MUTED) -> None:
+        """``lead`` then ``text`` wrapped in its own column (a hanging indent), so
+        a long value never runs back under its label."""
+        t.append(lead, style=lead_style)
+        for i, ln in enumerate(ui.wrap(text, max(8, width - len(lead)))):
+            t.append((" " * len(lead) if i else "") + ln + "\n", style=style)
+
+    def _next(self, width: int) -> Text:
         c = self.c
         t = Text()
         t.append("THE NEXT SORT WILL USE\n", style=f"bold {SEC}")
-        t.append(f"  {'sorter':<14}", style=MUTED)
-        t.append(f"{c.active_sorter}\n", style=f"bold {self.a._accent}")
+        self._hang(t, f"  {'sorter':<13}", c.active_sorter, width, f"bold {self.a._accent}")
         for label, value in (c.sort_preview() if hasattr(c, "sort_preview") else []):
-            t.append(f"  {label:<14}", style=MUTED)
-            value = str(value)
-            t.append((value if len(value) <= 27 else value[:26] + "…") + "\n")
-        t.append("\n  e ", style=CHIP_FG)
-        t.append("parameters  ", style=MUTED)
-        t.append("s ", style=CHIP_FG)
-        t.append("every other setting\n\n", style=MUTED)
-        t.append("HOW MUCH\n", style=f"bold {SEC}")
-        t.append("  f ", style=CHIP_FG)
+            self._hang(t, f"  {label:<13}", str(value), width)
+        t.append("\n")
+        self._hang(t, "  e ", "parameters", width, MUTED, CHIP_FG)
+        self._hang(t, "  s ", "every other setting", width, MUTED, CHIP_FG)
+        t.append("\nHOW MUCH\n", style=f"bold {SEC}")
         exp = {}
         try:
             exp = c.sort_expectations() or {}
@@ -1715,17 +1834,17 @@ class SortPane(Pane):
         last = ""
         if exp.get("wall_seconds") and exp.get("span") == "full":
             last = f" · last time {int(exp['wall_seconds']) // 60}:{int(exp['wall_seconds']) % 60:02d}"
-        t.append(f"the full recording{last}\n")
-        t.append("  t ", style=CHIP_FG)
-        t.append(f"first {c.quick_seconds} s · a test, never current\n\n")
+        self._hang(t, "  f ", f"the full recording{last}", width, "", CHIP_FG)
+        self._hang(t, "  t ", f"first {c.quick_seconds} s · a test, never current", width, "",
+                   CHIP_FG)
+        t.append("\n")
         snap = getattr(c, "journey", None) or {}
         if snap.get("run"):
             t.append("A sort makes a NEW run. The current run (", style=SEC)
             t.append(snap["run"]["id"][-6:], style="bold")
             t.append(") stays current until the new one finishes; nothing is overwritten.\n",
                      style=SEC)
-            t.append("  r ", style=CHIP_FG)
-            t.append("every run, its recipe, reproduce\n", style=MUTED)
+            self._hang(t, "  r ", "every run, its recipe, reproduce", width, MUTED, CHIP_FG)
         return t
 
     def on_option_list_option_selected(self, event: OptionList.OptionSelected) -> None:
@@ -1760,7 +1879,7 @@ class JudgePane(Pane):
     JudgePane #jleft { width: 26; height: 1fr; }
     JudgePane #queue { height: 1fr; border: none; padding: 0; }
     JudgePane #queue:focus { border: none; }
-    JudgePane #jcard { width: 1fr; height: 1fr; padding: 0 0 0 2; border-left: vkey $panel-lighten-1; }
+    JudgePane #jcard { width: 1fr; height: 1fr; padding: 0 0 0 2; border-left: $divider $panel-lighten-1; }
     """
     BINDINGS = [*[Binding(k, f"label('{v}')", f"Label {v}", show=False) for k, v in _TRIAGE_KEYS],
                 Binding("v", "plots", "Full plots", show=False),
@@ -1807,6 +1926,10 @@ class JudgePane(Pane):
         keep = self._unit_id()
         ol.clear_options()
         flagged, rest = self._ordered(self._state.get("units") or [])
+        # The header says the order the queue really has: flagged units (marked
+        # "!") lead when there are any; otherwise it is the rule's strongest first.
+        self.query_one("#qhead", Static).update(
+            _section("QUEUE  flagged first" if flagged else "QUEUE  strongest first"))
         for title, group in (("flagged", flagged), ("the rest", rest)):
             if not group:
                 continue
@@ -1820,7 +1943,9 @@ class JudgePane(Pane):
                          style=f"bold {_LABEL_STYLE.get(lab, MUTED)}")
                 t.append(f"u{u['unit']:<4}", style="bold" if not lab else "")
                 t.append(f"ch{u.get('peak_channel', '?'):<4}", style=MUTED)
-                t.append(lab or "", style=_LABEL_STYLE.get(lab, MUTED))
+                t.append(f"{lab or '':<7}", style=_LABEL_STYLE.get(lab, MUTED))
+                if u.get("split_advice"):
+                    t.append("!", style=f"bold {AMBER}")
                 ol.add_option(Option(t, id=str(u["unit"])))
         if ol.option_count:
             want = next((i for i in range(ol.option_count)
@@ -1902,7 +2027,7 @@ class JudgePane(Pane):
         t.append("your call: ", style=MUTED)
         t.append(f"{lab}\n" if lab else "not judged yet\n",
                  style=f"bold {_LABEL_STYLE.get(lab, MUTED)}")
-        t.append(f"quality rule: {u.get('verdict_word', '')}\n", style=SEC)
+        t.append(f"quality rule: {_rule_words(u)}\n", style=SEC)
         if u.get("split_advice"):
             t.append("! " + u["split_advice"] + "\n", style=f"bold {AMBER}")
             t.append("  label it, then split it in Phy (6 Share → Phy export)\n", style=SEC)
@@ -1918,7 +2043,7 @@ class JudgePane(Pane):
         elif self._ev_loading:
             t.append("loading waveforms and spike intervals…\n", style=MUTED)
         elif self._ev_error:
-            t.append(f"evidence unavailable: {self._ev_error[:100]}\n", style=MUTED)
+            t.append(f"evidence unavailable: {ui.ellipsize(self._ev_error, 100)}\n", style=MUTED)
         if m:
             t.append("\nMETRICS\n", style=f"bold {SEC}")
             for k in ("firing_rate", "snr", "isi_violations_ratio", "presence_ratio",
@@ -2009,6 +2134,20 @@ class JudgePane(Pane):
         self.a.go(5)
 
 
+def _rule_words(u: dict) -> str:
+    """The judge card's quality-rule line. The rollup's hedged pass ("passes the
+    rule · too few spikes to judge") read as a contradiction on the card; the facts
+    are the same, said in order: the rule passed, the count is too low to judge
+    isolation."""
+    if u.get("verdict") is True and not u.get("strong"):
+        n = u.get("n_spikes")
+        if isinstance(n, int):
+            return (f"passed, but {n:,} spike{'s are' if n != 1 else ' is'} too few "
+                    "to judge its isolation")
+        return "passed, but its spike count is unknown, so isolation is not judged"
+    return u.get("verdict_word", "")
+
+
 def _num(v) -> bool:
     try:
         f = float(v)
@@ -2093,7 +2232,7 @@ class SharePane(Pane):
     SharePane #shrow { height: 1fr; }
     SharePane #outs { width: 1fr; height: 1fr; border: none; padding: 0; }
     SharePane #outs:focus { border: none; }
-    SharePane #sdetail { width: 40; height: 1fr; padding: 0 0 0 2; border-left: vkey $panel-lighten-1; }
+    SharePane #sdetail { width: 40; height: 1fr; padding: 0 0 0 2; border-left: $divider $panel-lighten-1; }
     SharePane #sdetail.hidden { display: none; }
     """
     BINDINGS = [Binding("r", "rebuild", "Rebuild", show=False),
@@ -2126,7 +2265,7 @@ class SharePane(Pane):
         keep = (ol.get_option_at_index(ol.highlighted).id
                 if ol.highlighted is not None and ol.option_count else None)
         ol.clear_options()
-        width = self.a.size.width - (48 if self.a.size.width >= 96 else 6)
+        width = self.a.size.width - 5 - (40 if self.a.size.width >= 96 else 0)
         for r in self._rows():
             t = Text(no_wrap=True)
             status = r["status"]
@@ -2135,8 +2274,9 @@ class SharePane(Pane):
                       "missing": ("·", MUTED)}.get(status, ("·", MUTED))
             t.append(f"{g} ", style=f"bold {col}")
             t.append(f"{r['title']:<22}", style="bold")
-            t.append(r["note"][:40], style=col if status in ("warn", "stale", "unknown") else MUTED)
-            t.truncate(max(20, width))
+            t.append(ui.ellipsize(r["note"], width - 24),
+                     style=col if status in ("warn", "stale", "unknown") else MUTED)
+            _fit(t, max(20, width))
             ol.add_option(Option(t, id=r["key"]))
         idx = next((i for i, r in enumerate(self._rows()) if r["key"] == keep), 0)
         if ol.option_count:
@@ -2156,7 +2296,8 @@ class SharePane(Pane):
         if r:
             t.append(r["title"].upper() + "\n", style=f"bold {SEC}")
             if r.get("path"):
-                t.append(r["path"] + "\n", style=MUTED)
+                for ln in ui.wrap(ui.display_path(r["path"]), 36):
+                    t.append(ln + "\n", style=MUTED)
             t.append(r["note"] + "\n\n", style=SEC)
             acts = []
             if r["key"] in self._PRIMARY:
@@ -2216,7 +2357,7 @@ class SpikeApp(App):
     #hair { height: 1; padding: 0 1; color: $panel-lighten-2; }
     #panes { height: 1fr; padding: 1 2 0 2; }
     #status { height: 1; padding: 0 1; }
-    #keys { height: 1; padding: 0 1; margin: 0 0 1 0; }
+    #keys { height: auto; padding: 0 1; margin: 0 0 1 0; }
     OptionList { background: $background; }
     OptionList:focus > .option-list--option-highlighted { background: $accentcolor 22%; }
     """
@@ -2246,6 +2387,7 @@ class SpikeApp(App):
     def get_css_variables(self) -> dict:
         v = super().get_css_variables()
         v["accentcolor"] = self._accent
+        v["divider"] = ui.glyph("divider")      # the pane divider: vkey, or │ in the old console
         return v
 
     def compose(self) -> ComposeResult:
@@ -2469,14 +2611,15 @@ class SpikeApp(App):
                 return
             msg = self.c.finish_command(key, ok) if res and res[1] != "cancelled" else \
                 f"{key} cancelled"
-            self.say(msg, GREEN if ok else (MUTED if "cancel" in msg else RED))
+            self.say(msg, GREEN if ok else (AMBER if "cancel" in msg else RED))
             if ok and cmd.get("open"):
                 self.c.open_output(cmd["open"])
             self.refresh_all()
             if on_done:
                 on_done()
 
-        self.push_screen(CommandScreen(cmd["argv"], cmd["title"], cmd["log"], self._accent), done)
+        self.push_screen(CommandScreen(cmd["argv"], cmd["title"], cmd["log"], self._accent,
+                                       report=cmd.get("report")), done)
 
     def open_units(self, unit=None, rebuild: bool = False) -> None:
         """The unit pages (real plots) at ``unit``: open them when this run's page
@@ -2506,12 +2649,11 @@ class SpikeApp(App):
         if data is not None:
             verdict = (data.get("report") or {}).get("verdict") or "ran; nothing to compare"
             self.say(f"Reproduce check: {verdict}", _verdict_style(verdict))
-            self.push_screen(ReproduceReportScreen(data, self._accent))
         else:
             cancelled = res and res[1] == "cancelled"
             self.say("reproduce cancelled" if cancelled else
-                     f"✗ the re-run failed before it could compare - log: {cmd['log']}",
-                     MUTED if cancelled else RED)
+                     "✗ the re-run failed before it could compare - log: "
+                     + ui.display_path(cmd["log"]), AMBER if cancelled else RED)
         self.refresh_all()
         if on_done:
             on_done()

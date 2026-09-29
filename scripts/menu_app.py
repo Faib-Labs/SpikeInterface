@@ -738,11 +738,12 @@ class SortProgressScreen(ModalScreen):
     SortProgressScreen { align: center middle; }
     SortProgressScreen > #sortdialog {
         width: 70; max-width: 92%; height: auto; max-height: 90%;
-        border: round $accentcolor; background: $surface; padding: 1 2;
+        border: round $accentcolor; background: $surface; padding: 0 2; overflow-y: auto;
     }
-    SortProgressScreen #sorttitle { text-style: bold; color: $accentcolor; padding: 0 0 1 0; }
+    SortProgressScreen #sorttitle { dock: top; text-style: bold; color: $accentcolor;
+        padding: 1 0 1 0; }
     SortProgressScreen #sortbody { height: auto; }
-    SortProgressScreen #sortfoot { color: $text-muted; padding: 1 0 0 0; }
+    SortProgressScreen #sortfoot { dock: bottom; color: $text-muted; padding: 1 0 1 0; }
     """
 
     BINDINGS = [
@@ -785,9 +786,11 @@ class SortProgressScreen(ModalScreen):
         except (ValueError, IndexError):
             self._sorter = ""
         self._quick = "--duration" in argv
-        # Local wall clock for the ticking header; the emitter's `elapsed` is the
-        # authoritative number and lands on the result card.
+        # Local wall clock for the ticking header; once the run ends the header
+        # shows the emitter's `elapsed` (the authoritative number) - one clock,
+        # stated once, so the card can never disagree with it.
         self._t0 = monotonic()
+        self._t_end = None
 
     def compose(self) -> ComposeResult:
         with Vertical(id="sortdialog"):
@@ -880,11 +883,18 @@ class SortProgressScreen(ModalScreen):
         """Synchronous: fold one event into the state and re-render. Safe to call
         from the reader worker or directly from a test."""
         _sp.reduce(self._state, ev)
+        if self._state["done"] is not None and self._t_end is None:
+            self._t_end = monotonic()
         self._repaint()
         if self._state["done"] is not None:
-            # The result card carries the chaining keys (one home, §1.1); the
-            # footer stays the plain close hint.
-            self.query_one("#sortfoot", Static).update("Press Enter to close")
+            # The result card's way out and its chaining keys live in the docked
+            # footer (one home, §1.1), so a long card can never push them off
+            # screen - only the body scrolls.
+            enter = ui.glyph("enter")
+            keys = (f"{enter} close · r build the report · i inspect in GUI"
+                    if self._chainable() else f"{enter} close")
+            self.query_one("#sortfoot", Static).update(
+                Text(keys, style=f"bold {self._accent}"))
 
     def _tick_spinner(self) -> None:
         # While running, every tick advances the spinner AND the header's elapsed
@@ -893,6 +903,11 @@ class SortProgressScreen(ModalScreen):
         if s["done"] is None:
             self._spin = (self._spin + 1) % len(self._SPINNER)
             self._repaint()
+
+    def _body_width(self) -> int:
+        """The card's text width: the dialog (70, at most 92% of the screen) less
+        its border and padding."""
+        return max(20, min(70, int(self.app.size.width * 0.92)) - 6)
 
     @staticmethod
     def _fmt_mmss(secs: float) -> str:
@@ -924,7 +939,10 @@ class SortProgressScreen(ModalScreen):
                     ("bold #3fb950" if s["done"].get("ok") else "bold #f85149"))
         if self._sorter:
             head.append(f"{self._sorter} · ", style="bold")
-        head.append(f"{span} · {self._fmt_mmss(monotonic() - self._t0)}", style="dim")
+        elapsed = (s.get("result") or {}).get("elapsed")
+        if running or elapsed is None:
+            elapsed = (self._t_end or monotonic()) - self._t0
+        head.append(f"{span} · {self._fmt_mmss(elapsed)}", style="dim")
         self.query_one("#sorttitle", Static).update(head)
         t = Text()
         # The phase checklist - finished phases carry their real (emitter-side)
@@ -961,7 +979,10 @@ class SortProgressScreen(ModalScreen):
         if running and bar and bar.get("total") and (bar.get("frac") or 0.0) < 0.995:
             frac = bar.get("frac") or 0.0
             fill = int(frac * 24)
-            t.append(f"  {bar.get('desc', '')} ", style="dim")
+            # The sub-phase label yields to the bar and its percentage: cut at a
+            # word, so the "12%" never wraps onto a line of its own.
+            room = self._body_width() - 2 - 1 - 24 - 6
+            t.append(f"  {ui.ellipsize(bar.get('desc', ''), room)} ", style="dim")
             t.append("█" * fill + "░" * (24 - fill), style=self._accent)
             t.append(f"  {int(frac * 100):3d}%\n", style="dim")
         if s["heartbeat"] and running:
@@ -994,13 +1015,13 @@ class SortProgressScreen(ModalScreen):
             if tail and tail not in msg:
                 t.append(tail + "\n", style="dim")
             if self._log_path:
-                t.append(f"log → {self._log_path}\n", style="dim")
+                self._path_lines(t, "log → ", self._log_path)
             return t
         units = r.get("units", d.get("units", "?"))
         is_zero = isinstance(units, int) and units == 0
+        # (The run's time is the header's: stated once, never twice.)
         if is_zero:
-            t.append("\n⚠ 0 units found", style="bold #d29922")
-            t.append(f" · {self._fmt_mmss(r.get('elapsed') or 0)}\n", style="dim")
+            t.append("\n⚠ 0 units found\n", style="bold #d29922")
             t.append("  lower detect_threshold (close, then e Edit parameters) and "
                      "re-run - the recording loaded and preprocessed fine.\n",
                      style="#d29922")
@@ -1014,8 +1035,6 @@ class SortProgressScreen(ModalScreen):
                 rule = r.get("rule") or "the quality rule"
                 t.append(f" · {good} pass {rule}" if r.get("rule")
                          else f" · {good} pass the quality rule", style="")
-            if r.get("elapsed") is not None:
-                t.append(f" · {self._fmt_mmss(r['elapsed'])}", style="dim")
             t.append("\n")
             nf = r.get("noise_floor_uV")
             if nf is not None:
@@ -1037,19 +1056,22 @@ class SortProgressScreen(ModalScreen):
                      "full for the whole recording\n", style="#d29922")
         out = r.get("out", d.get("out", ""))
         if out:
-            t.append(f"  saved → {out}\n", style="dim")
+            self._path_lines(t, "  saved → ", out)
         if d.get("note"):
             t.append(f"  ⚠ {d['note']}\n", style="#d29922")
-        # Chain keys only where the chained action can SUCCEED (F2): with 0 units
-        # or failed metrics run_sorting deleted the analyzer, so report/GUI would
+        # The close / chain keys are the docked footer's (handle_event). Chain
+        # keys only where the chained action can SUCCEED (F2): with 0 units or
+        # failed metrics run_sorting deleted the analyzer, so report/GUI would
         # dead-end - offering them as next steps would be the dishonesty this
         # card exists to kill.
-        if self._chainable():
-            t.append("\n  ↵ close · r build the report · i inspect in GUI",
-                     style=f"bold {self._accent}")
-        else:
-            t.append("\n  ↵ close", style=f"bold {self._accent}")
         return t
+
+    def _path_lines(self, t: Text, lead: str, path) -> None:
+        """A saved path on the card: relative to the project when inside it, and
+        wrapped at its separators under ``lead`` (never mid-name)."""
+        width = self._body_width() - len(lead)
+        for i, ln in enumerate(ui.wrap(ui.display_path(path), width)):
+            t.append((lead if i == 0 else " " * len(lead)) + ln + "\n", style="dim")
 
     def _chainable(self) -> bool:
         """3/4 chaining is offered/allowed only when the saved analyzer exists:
@@ -1530,6 +1552,23 @@ _PROBE_KIND_FIELDS = {
     "grid": [("rows", 8), ("cols", 4), ("xpitch_um", 50.0), ("ypitch_um", 50.0)],
     "tetrode": [("n_tetrodes", 4), ("within_um", 25.0), ("between_um", 300.0)],
 }
+# What a person reads for each probe parameter (the editor's field labels and the
+# Probe pane's rows): words, with µm, never the raw key.
+_PROBE_PARAM_LABELS = {
+    "n": "contacts", "pitch_um": "pitch (µm)", "rows": "rows", "cols": "columns",
+    "xpitch_um": "column pitch (µm)", "ypitch_um": "row pitch (µm)",
+    "n_tetrodes": "tetrodes", "within_um": "within a tetrode (µm)",
+    "between_um": "between tetrodes (µm)",
+}
+
+
+def probe_param_label(key: str) -> str:
+    """A probe parameter's readable label; an unknown key reads as its words."""
+    if key in _PROBE_PARAM_LABELS:
+        return _PROBE_PARAM_LABELS[key]
+    if key.endswith("_um"):
+        return key[:-3].replace("_", " ") + " (µm)"
+    return key.replace("_", " ")
 
 
 class ProbeEditorScreen(ModalScreen):
@@ -1539,14 +1578,15 @@ class ProbeEditorScreen(ModalScreen):
     ProbeEditorScreen { align: center middle; }
     ProbeEditorScreen > #dialog {
         width: 72; max-width: 94%; height: auto; max-height: 90%;
-        border: round $accentcolor; background: $surface; padding: 1 2;
+        border: round $accentcolor; background: $surface; padding: 0 2; overflow-y: auto;
     }
-    ProbeEditorScreen #petitle { text-style: bold; color: $accentcolor; height: 1; }
+    ProbeEditorScreen #petitle { dock: top; text-style: bold; color: $accentcolor;
+        height: 2; padding: 1 0 0 0; }
     ProbeEditorScreen .perow { height: auto; padding: 0 0 1 0; }
     ProbeEditorScreen .pelabel { color: $accentcolor; text-style: bold; }
     ProbeEditorScreen Input { width: 100%; }
     ProbeEditorScreen #peerror { color: #f85149; height: auto; }
-    ProbeEditorScreen #pefoot { color: $text-muted; height: 1; padding: 1 0 0 0; }
+    ProbeEditorScreen #pefoot { dock: bottom; height: auto; padding: 1 0 1 0; }
     """
 
     BINDINGS = [Binding("escape", "cancel", "Cancel"), Binding("ctrl+s", "save", "Save")]
@@ -1572,12 +1612,23 @@ class ProbeEditorScreen(ModalScreen):
                 yield self._fields["label"]
             for key, default in _PROBE_KIND_FIELDS.get(kind, []):
                 with Vertical(classes="perow"):
-                    yield Label(key, classes="pelabel")
+                    yield Label(probe_param_label(key), classes="pelabel")
                     w = Input(value=str(params.get(key, default)), id=f"f_{key}")
                     self._fields[key] = w
                     yield w
             yield Static("", id="peerror")
-            yield Static("Ctrl+S save · Esc cancel", id="pefoot")
+            yield Static(self._keys(), id="pefoot")
+
+    @staticmethod
+    def _keys() -> Text:
+        """The editor's key line (every key it accepts), docked so it always shows."""
+        t = Text()
+        for i, (k, label) in enumerate((("ctrl+s", "save"), ("esc", "cancel"),
+                                        ("tab", "next field"))):
+            t.append("   " if i else "")
+            t.append(f" {k} ", style="bold #c8d0fb on #2c2a44")
+            t.append(f" {label}", style="#9aa0a6")
+        return t
 
     def on_mount(self) -> None:
         self._fields["name"].focus()
@@ -1597,7 +1648,8 @@ class ProbeEditorScreen(ModalScreen):
             try:
                 params[key] = int(raw) if isinstance(default, int) else float(raw)
             except ValueError:
-                self.query_one("#peerror", Static).update(f"{key}: expected a number")
+                self.query_one("#peerror", Static).update(
+                    f"{probe_param_label(key)}: expected a number")
                 return
         self.dismiss({"name": name, "label": self._fields["label"].value.strip() or name,
                       "kind": kind, "params": params, "builtin": False, "note": ""})
@@ -1627,8 +1679,11 @@ def _is_cancel_msg(message) -> bool:
 
 def _result_style(ok: bool, message) -> str:
     """Colour for a 'last action' line: red on failure, amber for a succeeded-but-
-    check-this outcome (message starts with '⚠', e.g. a sort that found 0 units),
-    green otherwise."""
+    check-this outcome (message starts with '⚠', e.g. a sort that found 0 units)
+    and for a cancel the person asked for (not a failure: DESIGN_UX §1.5), green
+    otherwise."""
+    if _is_cancel_msg(message):
+        return "#e3a008"
     if not ok:
         return "#f85149"
     return "#f0883e" if str(message).lstrip().startswith("⚠") else "#3fb950"
