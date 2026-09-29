@@ -417,6 +417,8 @@ def _self(action: str, args) -> bool:
         cmd += ["--probe", args.probe]
     if action == "gui" and getattr(args, "gui_mode", "auto") != "auto":
         cmd += ["--gui-mode", args.gui_mode]
+    if action == "gui" and getattr(args, "unit", None) is not None:
+        cmd += ["--unit", str(args.unit)]
     ui.note(f"$ {' '.join(cmd)}")
     return subprocess.run(cmd).returncode == 0
 
@@ -651,6 +653,27 @@ def _harden_sigui_scatterview() -> None:
     cls._si_menu_hardened = True
 
 
+def _fit_and_focus_sigui(win, unit=None) -> None:
+    """Fit spikeinterface-gui's window to the screen and show ``unit`` first.
+
+    sigui 0.13 has no size option: its docked views ask for more width than a
+    1920x1080 screen, so the close button landed off-screen (audit F15). Maximize
+    to the screen the window is on. ``unit`` (the unit highlighted on 4 Judge,
+    matched by its string id) is made the visible unit the way a double-click in
+    the unit list does it; an unknown id leaves sigui's own default (the first unit).
+    """
+    win.showMaximized()
+    if unit is None:
+        return
+    ids = {str(u): u for u in win.controller.unit_ids}
+    view = getattr(win, "views", {}).get("unitlist")
+    if str(unit) not in ids or view is None:
+        return
+    win.controller.set_visible_unit_ids([ids[str(unit)]])
+    view.notify_unit_visibility_changed()
+    view._qt_refresh_visibility_items()
+
+
 def action_gui(args) -> bool:
     # Bare `gui` used to crash joining a None sorter (B1's recorded sibling);
     # a saved-analyzer action shares report's resolution semantics exactly.
@@ -692,7 +715,10 @@ def action_gui(args) -> bool:
         else:
             ui.say(f"[{ui.ACCENT}]Opening spikeinterface-gui[/] on {analyzer_dir} "
                    f"[{ui.MUTED}](close the window to return) ...[/]")
-            sigui.run_mainwindow(analyzer, mode="desktop", events=events)  # blocks until closed
+            win = sigui.run_mainwindow(analyzer, mode="desktop", events=events, start_app=False)
+            _fit_and_focus_sigui(win, getattr(args, "unit", None))
+            from spikeinterface_gui.myqt import QT
+            QT.QApplication.instance().exec()  # blocks until closed
     except Exception as e:  # noqa: BLE001 - a GUI runtime failure is actionable, not a crash
         ui.warn(f"The GUI inspector couldn't open ({type(e).__name__}: {e}). "
                 "On a remote/headless machine try web mode (--gui-mode web) or 'ssh -X'; "
@@ -735,6 +761,15 @@ def action_traces(args) -> bool:
     except Exception:  # noqa: BLE001 - fall back to the placeholder on mismatch
         rec = bio.attach_dummy_probe(rec)
     try:
+        import ephyviewer
+        from ephyviewer.myqt import QT
+
+        # SI's ephyviewer backend never titles its window, so Windows showed "python"
+        # (audit F15). Title it once the backend has shown it, inside its event loop.
+        title = f"Spike - raw traces - {bio.find_blackrock_base(args.data_dir).name}"
+        app = ephyviewer.mkQApp()
+        QT.QTimer.singleShot(0, lambda: [w.setWindowTitle(title) for w in app.topLevelWidgets()
+                                         if isinstance(w, ephyviewer.MainViewer)])
         sw.plot_traces({"broadband": rec}, backend="ephyviewer", show_channel_ids=True)  # blocks
     except Exception as e:  # noqa: BLE001 - actionable hint instead of a raw Qt traceback
         ui.warn(f"The trace browser couldn't open ({type(e).__name__}: {e}). "
@@ -1406,6 +1441,12 @@ class MenuController:
             out["caveat"] = f"{out['caveat']} {geo}" if out.get("caveat") else geo
         return out
 
+    def gpu_note(self) -> str:
+        """The GPU-sorter line 3 Sort prints; sorters.py owns its wording ("" when
+        this sorters.py predates it)."""
+        note = getattr(sorter_registry, "gpu_note", None)
+        return note() if callable(note) else ""
+
     def sort_expectations(self) -> dict:
         """What the last saved run of the ACTIVE sorter cost, for the sort-span
         modal: {"span": "full"|"quick"|None, "wall_seconds": float|None}. Reads
@@ -1853,9 +1894,12 @@ class MenuController:
             out.append((None, "sort", f"{self.active_sorter} · not sorted yet"))
         return out
 
-    def run(self, key: str, span: str | None) -> tuple[bool, str, bool]:
+    def run(self, key: str, span: str | None, unit=None) -> tuple[bool, str, bool]:
+        """Run one action. ``unit`` (optional) is the unit highlighted on 4 Judge:
+        the ``gui`` window opens focused on it."""
         self.args.sorter = self.active_sorter
         self.args.probe = self.active_probe
+        self.args.unit = unit if key == "gui" else None
         params_path = None
         if key == "sort":
             self.args.duration = self.quick_seconds if span == "quick" else None
@@ -2248,6 +2292,8 @@ def main() -> int:
                         help="For 'sort': run the sorter in its Docker image.")
     parser.add_argument("--gui-mode", choices=["auto", "desktop", "web"], default="auto",
                         help="For 'gui': desktop window, browser (web), or auto-detect (default).")
+    parser.add_argument("--unit", default=None,
+                        help="For 'gui': open with this unit shown (default: the first unit).")
     args = parser.parse_args()
     # The data folder saved in Settings applies to every entry point (the app, the
     # typed menu, `run.bat report`...); an explicit --data-dir still wins.
