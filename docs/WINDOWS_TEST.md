@@ -36,7 +36,7 @@ uv sync --group dev
 conda. The first run takes 5-10 minutes (PySide6 is large).
 
 On a machine with an NVIDIA GPU (the lab box), install the GPU group too, which adds
-Kilosort4 and CUDA PyTorch (about 2.5 GB):
+Kilosort4 and CUDA PyTorch (about 4 GB on disk):
 
 ```powershell
 uv sync --group dev --group gpu
@@ -107,7 +107,7 @@ Terminal** if it is installed: the older console host draws some characters badl
 - **A sort cannot start because Docker is not running**: only Docker sorters need it.
   The four built-in sorters (tridesclous2, spykingcircus2, lupin, simple) never do.
 - **Kilosort4 is missing on a machine with an NVIDIA GPU**: install the GPU group with
-  `uv sync --group dev --group gpu` (about 2.5 GB of CUDA PyTorch, a few minutes). After
+  `uv sync --group dev --group gpu` (about 4 GB of CUDA PyTorch on disk, a few minutes). After
   that, `run.bat`/`run.ps1` keep it (they add `--group gpu` whenever `nvidia-smi` is
   found); a plain `uv sync --group dev` would remove it again. Machines without an
   NVIDIA GPU never download it, and list Kilosort4 as not offered.

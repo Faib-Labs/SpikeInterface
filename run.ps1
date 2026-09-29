@@ -2,7 +2,7 @@
 #   .\run.ps1            # interactive menu
 #   .\run.ps1 report     # run one action directly
 # On a machine with an NVIDIA GPU (nvidia-smi on PATH) the opt-in `gpu` group
-# (Kilosort4 + CUDA PyTorch, ~2.5 GB) is added, so Kilosort4 is available without
+# (Kilosort4 + CUDA PyTorch, ~4 GB on disk) is added, so Kilosort4 is available without
 # anyone remembering a flag. Other machines never download it.
 $env:PYTHONUTF8 = "1"
 Set-Location -Path $PSScriptRoot

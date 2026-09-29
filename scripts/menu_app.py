@@ -1626,8 +1626,8 @@ class ProbeEditorScreen(ModalScreen):
         for i, (k, label) in enumerate((("ctrl+s", "save"), ("esc", "cancel"),
                                         ("tab", "next field"))):
             t.append("   " if i else "")
-            t.append(f" {k} ", style="bold #c8d0fb on #2c2a44")
-            t.append(f" {label}", style="#9aa0a6")
+            t.append(f" {k} ", style=f"bold {ui.CHIP_FG} on {ui.CHIP_BG}")
+            t.append(f" {label}", style=ui.SECONDARY)
         return t
 
     def on_mount(self) -> None:

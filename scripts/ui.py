@@ -33,6 +33,8 @@ ACCENT, MUTED, OK, WARN, BAD = THEMES[DEFAULT_THEME], "dim", "bold green", "#e3a
 # a mid grey (~7:1 contrast on the dark bg) and theme-independent; PRIMARY = "" is
 # the terminal's default foreground. Under NO_COLOR both flatten to the default fg.
 PRIMARY, SECONDARY = "", "#9aa0a6"
+# A key chip (the "g" in "g good"): every key line, in the app and its dialogs.
+CHIP_BG, CHIP_FG = "#2c2a44", "#c8d0fb"
 
 # Docker-sorter download badge (drawn on the catalog rows + the manage hub). Each
 # is (glyph+label, rich style): cached/ready image, an in-flight pull, and a
@@ -317,9 +319,13 @@ def stdin_is_terminal() -> bool:
             return True
         import ctypes
         import msvcrt
+        from ctypes import wintypes
 
+        get_mode = ctypes.windll.kernel32.GetConsoleMode
+        get_mode.argtypes = [wintypes.HANDLE, wintypes.LPDWORD]
+        get_mode.restype = wintypes.BOOL
         handle = msvcrt.get_osfhandle(sys.stdin.fileno())
-        return bool(ctypes.windll.kernel32.GetConsoleMode(handle, ctypes.byref(ctypes.c_ulong())))
+        return bool(get_mode(handle, ctypes.byref(wintypes.DWORD())))
     except Exception:  # noqa: BLE001 - no usable stdin is not a terminal
         return False
 
@@ -344,7 +350,10 @@ def ellipsis_cut(text: str, width: int) -> "int | None":
     The cut lands on the last word boundary that fits - before a space, or just
     after a path separator or hyphen; only text with no boundary at all (one id,
     one hash) is cut inside. Dangling separators (" ·", ",", " -") go with the
-    cut, so the ellipsis never follows punctuation.
+    cut, so the ellipsis never follows punctuation. In a longer field (16+ cells)
+    a boundary in the first half of the room is not used: "a…" says less than a
+    cut inside the long word; a short label ("16…" in a rail caption) keeps its
+    word cut.
     """
     if len(text) <= width:
         return None
@@ -356,7 +365,9 @@ def ellipsis_cut(text: str, width: int) -> "int | None":
             break
     while cut > 0 and text[cut - 1] in _TRAILING:
         cut -= 1
-    return cut or room
+    if cut and (room < 16 or cut * 2 >= room):
+        return cut
+    return room
 
 
 def ellipsize(text: str, width: int) -> str:
@@ -371,14 +382,18 @@ def ellipsize(text: str, width: int) -> str:
 def wrap(text: str, width: int) -> "list[str]":
     """``text`` as lines of at most ``width``, broken between words; a token longer
     than a line (a path, an id) breaks just after a path separator, hyphen or
-    underscore, and mid-name only when it has none."""
+    underscore, and mid-name only when it has none. A line that is one path is
+    broken only at its separators, so a folder name with a space stays whole."""
     import textwrap
 
     width = max(1, width)
     out = []
     for para in str(text).split("\n"):
-        lines = textwrap.wrap(para, width, break_long_words=False,
-                              break_on_hyphens=False) or [""]
+        if _is_path(para):
+            lines = [para]                              # a path: separators only
+        else:
+            lines = textwrap.wrap(para, width, break_long_words=False,
+                                  break_on_hyphens=False) or [""]
         for ln in lines:
             while len(ln) > width:
                 cut = max(ln.rfind(sep, 0, width) for sep in ("/", "\\", "-", "_")) + 1
@@ -388,6 +403,16 @@ def wrap(text: str, width: int) -> "list[str]":
                 ln = ln[cut:]
             out.append(ln)
     return out
+
+
+def _is_path(line: str) -> bool:
+    """One filesystem path on its own (``C:\\...``, ``/...``, ``outputs/a/b``)."""
+    s = line.strip()
+    if not s or s != line.rstrip():
+        return False
+    if re.match(r"^[A-Za-z]:[\\/]", s) or s.startswith(("/", "\\\\", "~")):
+        return True
+    return " " not in s and (s.count("/") + s.count("\\")) >= 2
 
 
 def display_path(path, width: "int | None" = None) -> str:
@@ -400,7 +425,12 @@ def display_path(path, width: "int | None" = None) -> str:
     s = str(path)
     p = Path(s)
     if p.is_absolute():
-        for base, prefix in ((REPO_ROOT, None), (Path.home(), "~")):
+        try:
+            home = Path.home()
+        except RuntimeError:                            # no HOME / USERPROFILE
+            home = None
+        bases = ((REPO_ROOT, None),) + (((home, "~"),) if home else ())
+        for base, prefix in bases:
             try:
                 rel = Path(os.path.normcase(s)).relative_to(os.path.normcase(str(base)))
             except ValueError:
@@ -449,14 +479,48 @@ _GLYPHS = {
 }
 
 
+def _console_host() -> "str | None":
+    """Which window hosts this process's console on Windows: "conhost" (the classic
+    console, class ConsoleWindowClass), "pseudo" (a ConPTY terminal - Windows
+    Terminal, VS Code, SSH - class PseudoConsoleWindow), or None when unknown.
+    Asked of Windows itself: environment variables are inherited, so a classic
+    console started from a Windows Terminal shell still carries WT_SESSION."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32
+        kernel32.GetConsoleWindow.restype = wintypes.HWND
+        hwnd = kernel32.GetConsoleWindow()
+        if not hwnd:
+            return None
+        buf = ctypes.create_unicode_buffer(64)
+        user32.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+        user32.GetClassNameW(hwnd, buf, 64)
+    except Exception:  # noqa: BLE001 - unknown host: fall back to the environment
+        return None
+    return {"ConsoleWindowClass": "conhost",
+            "PseudoConsoleWindow": "pseudo"}.get(buf.value)
+
+
 def legacy_console() -> bool:
-    """True in the classic Windows console: Windows, and neither Windows Terminal
-    (which sets WT_SESSION) nor another terminal program (TERM_PROGRAM: VS Code,
-    mintty) hosts us."""
+    """True in the classic Windows console (conhost), whose default font lacks a
+    few glyphs. The console window's class decides when Windows can tell; else the
+    environment: Windows Terminal (WT_SESSION), a terminal program (TERM_PROGRAM:
+    VS Code, mintty), Alacritty or an SSH session mean a modern host. ConEmu/Cmder
+    hide a real conhost behind their own renderer, so ConEmuANSI wins first.
+    ``set_legacy_glyphs`` overrides the detection."""
     import os
 
-    return (sys.platform == "win32" and not os.environ.get("WT_SESSION")
-            and not os.environ.get("TERM_PROGRAM"))
+    if sys.platform != "win32":
+        return False
+    if os.environ.get("ConEmuANSI") == "ON":
+        return False
+    host = _console_host()
+    if host is not None:
+        return host == "conhost"
+    return not any(os.environ.get(v) for v in
+                   ("WT_SESSION", "TERM_PROGRAM", "ALACRITTY_LOG", "SSH_CONNECTION"))
 
 
 _legacy_glyphs = legacy_console()

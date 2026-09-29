@@ -51,3 +51,20 @@ def test_kilosort4_step_is_skipped_not_failed_without_a_ready_gpu(monkeypatch):
     status, evidence = cw.check_kilosort4(ctx=None)
     assert status == "SKIPPED" and "needs an NVIDIA GPU" in evidence
     assert ("kilosort4", ("data", "settings")) in cw.STEPS
+
+
+def test_restoring_the_sorter_reloads_the_journey():
+    # Review S1: after a step sorts with kilosort4 (or the compare sorter), switching
+    # back must also reload, or the journey still describes the other sorter's run.
+    calls = []
+
+    class C:
+        def set_active_by_name(self, name):
+            calls.append(("set", name))
+            return True
+
+        def reload(self):
+            calls.append(("reload",))
+
+    cw._restore_sorter(C(), "tridesclous2")
+    assert calls == [("set", "tridesclous2"), ("reload",)]

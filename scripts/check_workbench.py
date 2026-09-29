@@ -629,6 +629,15 @@ def check_phy(ctx):
                     "sort) ready for Phy")
 
 
+def _restore_sorter(c, name: str) -> None:
+    """Switch back to ``name`` after a step sorted with another sorter. sort_active
+    reloaded the controller with the other sorter active; without a reload here the
+    journey (its current run) would still be that sorter's while active_sorter is
+    ``name``, and a later step (recipe under --only) would read the wrong run."""
+    c.set_active_by_name(name)
+    c.reload()
+
+
 def check_compare(ctx):
     c = ctx.c
     first = c.active_sorter
@@ -641,7 +650,7 @@ def check_compare(ctx):
     try:
         r = sort_active(ctx)
     finally:
-        c.set_active_by_name(first)
+        _restore_sorter(c, first)
     _canary(r["noise"], f"{second} sort", r["log"])
     ok, msg, _ = c.run_compare((first, second))
     page = ROOT / "outputs" / "comparison.html"
@@ -666,7 +675,7 @@ def check_kilosort4(ctx):
     try:
         r = sort_active(ctx)
     finally:
-        c.set_active_by_name(first)
+        _restore_sorter(c, first)
     _canary(r["noise"], "kilosort4 sort", r["log"])
     return "PASS", (f"kilosort4 on the NVIDIA GPU: {r['units']} units · noise floor "
                     f"{r['noise']:.2f} µV (canary {NOISE_CANARY_UV[0]:g}-{NOISE_CANARY_UV[1]:g}) · "

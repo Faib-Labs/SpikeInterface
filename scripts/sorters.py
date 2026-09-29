@@ -148,6 +148,8 @@ def installed(refresh: bool = False) -> list[str]:
 
 
 _gpu_cache: dict = {}
+# The oldest NVIDIA driver the gpu group's CUDA 12.8 PyTorch runs on (pyproject.toml).
+GPU_DRIVER_MIN = 570
 
 
 def has_nvidia_gpu(refresh: bool = False) -> bool:
@@ -162,7 +164,7 @@ def has_nvidia_gpu(refresh: bool = False) -> bool:
     if shutil.which("nvidia-smi"):
         try:
             r = subprocess.run(["nvidia-smi", "-L"], capture_output=True,
-                               text=True, timeout=8)
+                               text=True, timeout=3)
             found = r.returncode == 0 and "GPU" in (r.stdout or "")
         except Exception:  # noqa: BLE001 - driver hang / timeout / permission
             found = False
@@ -214,8 +216,8 @@ def gpu_reason(name: str, installed_set=None) -> str:
     inst = installed_set if installed_set is not None else installed()
     if name not in inst:
         return f"is not installed - install it with: {GPU_INSTALL_CMD}"
-    return ("is installed but PyTorch cannot use the NVIDIA GPU (CPU-only torch "
-            f"or an old driver) - reinstall with: {GPU_INSTALL_CMD}")
+    return ("is installed but PyTorch cannot use the NVIDIA GPU - update the NVIDIA "
+            f"driver to {GPU_DRIVER_MIN} or newer, then run: {GPU_INSTALL_CMD}")
 
 
 def gpu_note() -> str:
@@ -224,7 +226,7 @@ def gpu_note() -> str:
     Exactly one of:
     - "Kilosort4 runs on this computer's NVIDIA GPU."
     - "This computer has an NVIDIA GPU. To add Kilosort4, run: uv sync --group dev --group gpu"
-    - "Kilosort4 is installed but PyTorch cannot use the NVIDIA GPU. Reinstall with: uv sync --group dev --group gpu"
+    - "Kilosort4 is installed but PyTorch cannot use the NVIDIA GPU. Update the NVIDIA driver to 570 or newer, then run: uv sync --group dev --group gpu"
     - "Kilosort4 and other GPU sorters need an NVIDIA GPU (Windows or Linux)."
     """
     if not has_nvidia_gpu():
@@ -237,8 +239,8 @@ def gpu_note() -> str:
         return f"This computer has an NVIDIA GPU. To add Kilosort4, run: {GPU_INSTALL_CMD}"
     if cuda_ready():
         return "Kilosort4 runs on this computer's NVIDIA GPU."
-    return ("Kilosort4 is installed but PyTorch cannot use the NVIDIA GPU. "
-            f"Reinstall with: {GPU_INSTALL_CMD}")
+    return ("Kilosort4 is installed but PyTorch cannot use the NVIDIA GPU. Update the "
+            f"NVIDIA driver to {GPU_DRIVER_MIN} or newer, then run: {GPU_INSTALL_CMD}")
 
 
 def docker_state(refresh: bool = False) -> str:

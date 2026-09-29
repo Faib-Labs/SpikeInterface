@@ -36,7 +36,7 @@ dev = [
     "pytest-asyncio>=1.4.0",
     "pytest-textual-snapshot>=1.0.0",
 ]
-# Opt-in GPU sorting (Kilosort4). CUDA PyTorch is ~2.5 GB, so it is never part of
+# Opt-in GPU sorting (Kilosort4). CUDA PyTorch is ~4 GB on disk, so it is never part of
 # a plain `uv sync`: install with `uv sync --group dev --group gpu` on a Windows or
 # Linux machine with an NVIDIA GPU (run.bat / run.ps1 add the group automatically
 # when nvidia-smi is found). macOS resolves plain PyPI torch (no CUDA there).
@@ -47,6 +47,9 @@ gpu = [
 
 # CUDA 12.8 torch wheels for Windows/Linux (driver >= 570 on Windows, the lab box
 # runs 591). explicit = true: only torch is ever taken from this index.
+# Side effect, lock-wide on win32/linux: the cu128 torch pins cuda-bindings 12.x, so
+# spikeinterface[full]'s cuda-python resolves to 12.9.x there (13.x before the gpu
+# group existed) even in an env without the gpu group; macOS keeps 13.x.
 [[tool.uv.index]]
 name = "pytorch-cu128"
 url = "https://download.pytorch.org/whl/cu128"

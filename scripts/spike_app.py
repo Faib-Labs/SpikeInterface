@@ -46,8 +46,7 @@ from menu_app import (BuildProgressScreen, BusyScreen, ChoiceModal, DockerConfir
 GREEN, AMBER, RED = "#3fb950", "#e3a008", "#f85149"
 SEC, MUTED, FAINT = "#9aa0a6", "#6e7681", "#3a3f47"
 INK_ON_ACCENT = "#15141f"
-CHIP_BG = "#2c2a44"
-CHIP_FG = "#c8d0fb"
+CHIP_BG, CHIP_FG = ui.CHIP_BG, ui.CHIP_FG
 STAGE_NAMES = ("Data", "Probe", "Sort", "Judge", "Apply", "Share")
 _MARK = {"done": ("✓", GREEN), "warn": ("!", AMBER), "todo": ("·", MUTED)}
 _LABEL_STYLE = {"good": GREEN, "MUA": AMBER, "noise": MUTED, "unsure": SEC}
@@ -485,7 +484,7 @@ class CommandScreen(ModalScreen):
     def on_mount(self) -> None:
         self._log.parent.mkdir(parents=True, exist_ok=True)
         self.run_worker(self._run, thread=True)
-        self.set_interval(0.25, self._repaint)
+        self._timer = self.set_interval(0.25, self._repaint)
 
     def _run(self) -> None:
         try:
@@ -520,9 +519,10 @@ class CommandScreen(ModalScreen):
         if self._report is None:
             return None
         try:
-            return json.loads(Path(self._report).read_text(encoding="utf-8"))
+            data = json.loads(Path(self._report).read_text(encoding="utf-8"))
         except Exception:  # noqa: BLE001 - not written: the run failed before comparing
             return None
+        return data if isinstance(data, dict) else None      # a report is an object
 
     def _width(self) -> int:
         return max(20, min(90, int(self.app.size.width * 0.96)) - 7)
@@ -555,6 +555,8 @@ class CommandScreen(ModalScreen):
         self.query_one("#cbody", Static).update(t)
         self.query_one("#cfoot", Static).update(
             f"{ui.glyph('enter')} close" if self._done is not None else "esc cancel")
+        if self._done is not None:            # the final frame is drawn: stop re-reading
+            self._timer.stop()
 
     def action_cancel(self) -> None:
         if self._done is None and self._proc is not None:

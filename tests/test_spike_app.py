@@ -739,6 +739,11 @@ def test_ellipsize_cuts_at_a_word_with_an_ellipsis():
     assert ui.ellipsize("auto-sizes to the recording", 18) == "auto-sizes to the…"
     assert ui.ellipsize("fits", 10) == "fits"
     assert ui.ellipsize("abcdefghijklmnop", 8) == "abcdefg…"      # one long token: hard cut
+    # a boundary too early says less than a cut in the long word (review S3)
+    assert ui.ellipsize("a verylongtokenwithoutanyspaces", 20) == "a verylongtokenwith…"
+    # a path with a space in a folder name wraps at separators only (review N7)
+    lines = ui.wrap(r"C:\Users\Ben\Temp\Spike Copy\SpikeInterface\outputs\logs\units.log", 30)
+    assert all(len(ln) <= 30 for ln in lines) and any("Spike Copy" in ln for ln in lines)
     for text in ("waveforms + correlograms windows", "every unit's metrics, plus spikes"):
         for w in range(6, len(text)):
             out = ui.ellipsize(text, w)
@@ -759,8 +764,23 @@ def test_paths_read_relative_to_the_project_and_wrap_at_separators():
 
 def test_classic_console_detection(monkeypatch):
     monkeypatch.setattr(ui.sys, "platform", "win32")
+    monkeypatch.delenv("ConEmuANSI", raising=False)
+    # The console window's class decides, whatever the environment says: a classic
+    # console opened from a Windows Terminal shell inherits WT_SESSION (review S2).
+    monkeypatch.setenv("WT_SESSION", "inherited")
+    monkeypatch.setattr(ui, "_console_host", lambda: "conhost")
+    assert ui.legacy_console()
+    monkeypatch.setattr(ui, "_console_host", lambda: "pseudo")
+    assert not ui.legacy_console()
+    monkeypatch.setenv("ConEmuANSI", "ON")                       # ConEmu over a conhost
+    monkeypatch.setattr(ui, "_console_host", lambda: "conhost")
+    assert not ui.legacy_console()
+    monkeypatch.delenv("ConEmuANSI")
+    # Unknown host: the environment.
+    monkeypatch.setattr(ui, "_console_host", lambda: None)
     monkeypatch.delenv("WT_SESSION", raising=False)
-    monkeypatch.delenv("TERM_PROGRAM", raising=False)
+    for var in ("TERM_PROGRAM", "ALACRITTY_LOG", "SSH_CONNECTION"):
+        monkeypatch.delenv(var, raising=False)
     assert ui.legacy_console()
     monkeypatch.setenv("WT_SESSION", "x")                         # Windows Terminal
     assert not ui.legacy_console()
@@ -975,3 +995,14 @@ async def test_probe_editor_prints_its_keys_and_readable_labels(make_app):
         labels = [str(w.render()) for w in app.screen.query(Label)]
         assert "pitch (µm)" in labels and "contacts" in labels
         assert not any("_um" in x or x == "n" for x in labels)
+
+
+def test_command_result_ignores_json_that_is_not_an_object(tmp_path):
+    # Review N3: a report file holding a JSON list must not reach the table renderer.
+    p = tmp_path / "report.json"
+    p.write_text("[1, 2]", encoding="utf-8")
+    scr = spike_app.CommandScreen.__new__(spike_app.CommandScreen)
+    scr._report = p
+    assert scr.result() is None
+    p.write_text('{"verdict": "REGENERATED"}', encoding="utf-8")
+    assert scr.result() == {"verdict": "REGENERATED"}
