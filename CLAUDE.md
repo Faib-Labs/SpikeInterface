@@ -227,8 +227,15 @@ placeholder (no two channels neighbours) remains available.
   installed. Everything else needs Docker or a GPU.
 - **Docker is only a fallback for sorters you don't have** (`sorters.uses_docker()`): an
   installed sorter runs natively even with Docker on.
-- **GPU sorters** (kilosort*, pykilosort, yass) are listed but never offered here - no NVIDIA
-  GPU, and Docker-on-Mac has no GPU passthrough.
+- **GPU sorters:** only **kilosort4** is ever offered, and only where `sorters.cuda_ready()`
+  holds - a Windows/Linux machine with an NVIDIA GPU and the opt-in `gpu` group installed
+  (`uv sync --group dev --group gpu`: CUDA PyTorch, ~4 GB on disk, so it is never a default;
+  `run.bat`/`run.ps1` add `--group gpu` when `nvidia-smi` exists). Remember `uv sync` is exact:
+  a sync without `--group gpu` removes it. `sorters.gpu_note()` is the one line the Sort pane
+  shows about it. The MATLAB kilosorts, pykilosort and yass are listed but never offered. On a
+  Mac nothing GPU is offered (no NVIDIA, no passthrough). KS4 runs with
+  `REPO_PARAM_DEFAULTS` (`nblocks=0`, `do_CAR=False`: 16 sparse contacts, CMR already applied);
+  on the lab box its noise floor is ~4.0 µV like every sorter.
 - `group_of()` is the *stable* grouping (daemon-independent, so a sorter never jumps groups
   when Docker starts/stops); `status()` reflects the live daemon. Don't confuse them.
 
