@@ -35,6 +35,13 @@ uv sync --group dev
 `uv sync` downloads Python 3.12 and every dependency as prebuilt wheels: no compiler, no
 conda. The first run takes 5-10 minutes (PySide6 is large).
 
+On a machine with an NVIDIA GPU (the lab box), install the GPU group too, which adds
+Kilosort4 and CUDA PyTorch (about 2.5 GB):
+
+```powershell
+uv sync --group dev --group gpu
+```
+
 Copy the three recording files into the project folder, next to `pyproject.toml`:
 `PFCM7_d0ephys_Block2.ns5`, `.ns2` and `.nev`. (A recording elsewhere works too: add
 `--data-dir C:\path\to\folder` to the commands below.)
@@ -98,5 +105,8 @@ Terminal** if it is installed: the older console host draws some characters badl
   characters (Cascadia Mono, the default there, works).
 - **A sort cannot start because Docker is not running**: only Docker sorters need it.
   The four built-in sorters (tridesclous2, spykingcircus2, lupin, simple) never do.
-- **GPU sorters (Kilosort4)** are not offered yet, even on a machine with an NVIDIA GPU.
-  Enabling them is the separate lab-deployment track (`goals/GOAL_WD_DEPLOY.md`).
+- **Kilosort4 is missing on a machine with an NVIDIA GPU**: install the GPU group with
+  `uv sync --group dev --group gpu` (about 2.5 GB of CUDA PyTorch, a few minutes). After
+  that, `run.bat`/`run.ps1` keep it (they add `--group gpu` whenever `nvidia-smi` is
+  found); a plain `uv sync --group dev` would remove it again. Machines without an
+  NVIDIA GPU never download it, and list Kilosort4 as not offered.

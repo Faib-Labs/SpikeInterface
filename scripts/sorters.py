@@ -3,8 +3,17 @@
 Single source of truth for which spike sorters this workspace can use. Replaces
 the old hardcoded ``SORTERS = ["tridesclous2", "spykingcircus2"]``: it reports
 every sorter SpikeInterface knows about, classifies each as runnable locally, via
-a Docker container, GPU-only (not runnable here), or unavailable, and runs the
-chosen one with optional per-run parameter overrides.
+a Docker container, GPU-only (not runnable on this machine), or unavailable, and
+runs the chosen one with optional per-run parameter overrides.
+
+GPU: Kilosort4 is offered where it can really run - a Windows/Linux machine with
+an NVIDIA GPU and the opt-in ``gpu`` dependency group installed
+(``uv sync --group dev --group gpu``; ``run.bat``/``run.ps1`` add the group when
+``nvidia-smi`` is found). Detection is cached and lazy: ``has_nvidia_gpu()`` asks
+``nvidia-smi``; ``cuda_ready()`` additionally asks the installed PyTorch
+(``torch.cuda.is_available()``), importing torch only then - never at module
+import. ``gpu_note()`` is the one-line GPU status the Sort pane shows. The other
+GPU sorters (the MATLAB kilosorts, pykilosort, yass) stay not offered.
 
 Like ``blackrock_io``, this module imports SpikeInterface lazily (inside the
 functions) so importing it stays cheap and the menu stays responsive.
@@ -13,6 +22,7 @@ functions) so importing it stays cheap and the menu stays responsive.
     sorters.installed()              # locally runnable, e.g. ['tridesclous2', ...]
     sorters.runnable(use_docker)     # what the menu offers
     sorters.status("mountainsort5")  # 'local' | 'docker' | 'gpu' | 'unavailable'
+    sorters.gpu_note()               # one-line GPU / Kilosort4 status for the UI
     sorters.run(name, recording, folder, params=..., use_docker=...)
 """
 from __future__ import annotations
@@ -21,13 +31,43 @@ import json
 import shutil
 import subprocess
 
-# Sorters that need an NVIDIA GPU (and, for the *ks ones, MATLAB). They are shown
-# for transparency but never offered as runnable here: this is a Mac with no GPU,
-# and Docker-on-Mac has no NVIDIA passthrough.
+# Sorters that need an NVIDIA GPU. They are always shown for transparency; only
+# the ones in GPU_ENABLED are ever offered, and only on a machine where
+# cuda_ready() is True with the sorter installed. The MATLAB kilosorts (1-3) need
+# MATLAB + compiled CUDA mex files, and pykilosort / yass are unmaintained - none
+# of them has a supported install path here, so they stay not offered everywhere.
 GPU_SORTERS = frozenset({
     "kilosort", "kilosort2", "kilosort2_5", "kilosort3", "kilosort4",
     "pykilosort", "yass",
 })
+
+# The GPU sorters this workspace can install and run (pure Python + CUDA PyTorch,
+# via the opt-in ``gpu`` dependency group in pyproject.toml).
+GPU_ENABLED = frozenset({"kilosort4"})
+
+# The exact command that installs the ``gpu`` group (kilosort + CUDA PyTorch).
+GPU_INSTALL_CMD = "uv sync --group dev --group gpu"
+
+# This workspace's parameter defaults, overlaid on SpikeInterface's. They apply to
+# every run (overrides from --param / the menu still win) and are what
+# default_params() reports, so run_info.json records them as effective params.
+#
+# kilosort4 on this rig's 16-contact linear probe at 100 um pitch:
+# - nblocks=0: no drift correction. KS4 estimates drift by registering spike
+#   depths along the probe; 16 contacts 100 um apart give it too little to lock
+#   onto (Kilosort's docs advise nblocks=0 for probes with few channels), and a
+#   bad drift estimate would warp every template.
+# - do_CAR=False: the pipeline has already applied a global common MEDIAN
+#   reference; a second (mean) reference inside KS4 is redundant, and turning it
+#   off keeps the reference exactly the one run_info.json records.
+# KS4's own highpass + whitening stay ON (skip_kilosort_preprocessing=False): its
+# detection thresholds (Th_universal / Th_learned) are in whitened units, and the
+# wrapper's skip path substitutes an identity whitening matrix, which would
+# miscalibrate them. The re-highpass at 300 Hz on already bandpassed data is
+# harmless.
+REPO_PARAM_DEFAULTS = {
+    "kilosort4": {"nblocks": 0, "do_CAR": False},
+}
 
 # CPU-capable sorters with an official SpikeInterface Docker image, so they can be
 # run via ``run_sorter(..., docker_image=True)`` without a local install. Curated
@@ -62,13 +102,13 @@ DESCRIPTIONS = {
     "combinato":      "Clustering aimed at human single-unit / long recordings.",
     "hdsort":         "Dense-array sorter (MATLAB-based image).",
     "ironclust":      "Fast density-based sorter (CPU or GPU).",
-    "kilosort4":      "State-of-the-art; needs an NVIDIA GPU. Great on Neuropixels.",
-    "kilosort3":      "Kilosort 3; needs an NVIDIA GPU.",
-    "kilosort2_5":    "Kilosort 2.5; needs an NVIDIA GPU.",
-    "kilosort2":      "Kilosort 2; needs an NVIDIA GPU.",
-    "kilosort":       "Kilosort 1; needs an NVIDIA GPU + MATLAB.",
-    "pykilosort":     "Python Kilosort; needs an NVIDIA GPU.",
-    "yass":           "Yet Another Spike Sorter; needs an NVIDIA GPU.",
+    "kilosort4":      "State-of-the-art; runs on an NVIDIA GPU (Windows/Linux). Great on Neuropixels.",
+    "kilosort3":      "Kilosort 3; needs MATLAB + an NVIDIA GPU. Not offered here; use kilosort4.",
+    "kilosort2_5":    "Kilosort 2.5; needs MATLAB + an NVIDIA GPU. Not offered here; use kilosort4.",
+    "kilosort2":      "Kilosort 2; needs MATLAB + an NVIDIA GPU. Not offered here; use kilosort4.",
+    "kilosort":       "Kilosort 1; needs MATLAB + an NVIDIA GPU. Not offered here; use kilosort4.",
+    "pykilosort":     "Python Kilosort port; unmaintained, not offered here. Use kilosort4.",
+    "yass":           "Yet Another Spike Sorter; unmaintained, not offered here.",
 }
 
 
@@ -105,6 +145,100 @@ def installed(refresh: bool = False) -> list[str]:
     result = sorted(ss.installed_sorters())
     _installed_cache["set"] = result
     return result
+
+
+_gpu_cache: dict = {}
+
+
+def has_nvidia_gpu(refresh: bool = False) -> bool:
+    """True iff ``nvidia-smi`` is on PATH and lists at least one GPU. Never raises.
+
+    Cheap (no torch import) and cached per process; pass ``refresh=True`` to
+    re-probe. False on macOS, where there is no nvidia-smi.
+    """
+    if not refresh and "smi" in _gpu_cache:
+        return _gpu_cache["smi"]
+    found = False
+    if shutil.which("nvidia-smi"):
+        try:
+            r = subprocess.run(["nvidia-smi", "-L"], capture_output=True,
+                               text=True, timeout=8)
+            found = r.returncode == 0 and "GPU" in (r.stdout or "")
+        except Exception:  # noqa: BLE001 - driver hang / timeout / permission
+            found = False
+    _gpu_cache["smi"] = found
+    return found
+
+
+def cuda_ready(refresh: bool = False) -> bool:
+    """True iff there is an NVIDIA GPU AND the installed PyTorch can use it.
+
+    Imports torch only when an NVIDIA GPU was found and torch is importable, so a
+    machine without either never pays for it; a CPU-only torch build (or a driver
+    too old for the CUDA build) reads False. Never raises; cached per process.
+    """
+    if not refresh and "cuda" in _gpu_cache:
+        return _gpu_cache["cuda"]
+    ok = False
+    if has_nvidia_gpu(refresh=refresh):
+        import importlib.util
+
+        if importlib.util.find_spec("torch") is not None:
+            try:
+                import torch
+
+                ok = bool(torch.cuda.is_available())
+            except Exception:  # noqa: BLE001 - broken torch install
+                ok = False
+    _gpu_cache["cuda"] = ok
+    return ok
+
+
+def _gpu_runnable(name: str, inst) -> bool:
+    """An installed sorter is runnable unless it is a GPU sorter without CUDA."""
+    if name not in inst:
+        return False
+    if name in GPU_SORTERS:
+        return name in GPU_ENABLED and cuda_ready()
+    return True
+
+
+def gpu_reason(name: str, installed_set=None) -> str:
+    """Why the GPU sorter ``name`` is not runnable here, as a clause that follows
+    the sorter name (e.g. "Sorter 'kilosort4' <reason>.")."""
+    if name not in GPU_ENABLED:
+        return ("is not offered here (needs MATLAB, or is unmaintained); "
+                "use kilosort4 on a machine with an NVIDIA GPU")
+    if not has_nvidia_gpu():
+        return "needs an NVIDIA GPU (none found on this computer)"
+    inst = installed_set if installed_set is not None else installed()
+    if name not in inst:
+        return f"is not installed - install it with: {GPU_INSTALL_CMD}"
+    return ("is installed but PyTorch cannot use the NVIDIA GPU (CPU-only torch "
+            f"or an old driver) - reinstall with: {GPU_INSTALL_CMD}")
+
+
+def gpu_note() -> str:
+    """The one-line GPU / Kilosort4 status the Sort pane shows. Never raises.
+
+    Exactly one of:
+    - "Kilosort4 runs on this computer's NVIDIA GPU."
+    - "This computer has an NVIDIA GPU. To add Kilosort4, run: uv sync --group dev --group gpu"
+    - "Kilosort4 is installed but PyTorch cannot use the NVIDIA GPU. Reinstall with: uv sync --group dev --group gpu"
+    - "Kilosort4 and other GPU sorters need an NVIDIA GPU (Windows or Linux)."
+    """
+    if not has_nvidia_gpu():
+        return "Kilosort4 and other GPU sorters need an NVIDIA GPU (Windows or Linux)."
+    try:
+        have_ks4 = "kilosort4" in installed()
+    except Exception:  # noqa: BLE001 - SpikeInterface import failure
+        have_ks4 = False
+    if not have_ks4:
+        return f"This computer has an NVIDIA GPU. To add Kilosort4, run: {GPU_INSTALL_CMD}"
+    if cuda_ready():
+        return "Kilosort4 runs on this computer's NVIDIA GPU."
+    return ("Kilosort4 is installed but PyTorch cannot use the NVIDIA GPU. "
+            f"Reinstall with: {GPU_INSTALL_CMD}")
 
 
 def docker_state(refresh: bool = False) -> str:
@@ -427,7 +561,7 @@ def status(name: str, installed_set=None, docker=None) -> str:
     re-query SpikeInterface/Docker once per row); both default to a live lookup.
     """
     inst = installed_set if installed_set is not None else installed()
-    if name in inst:
+    if _gpu_runnable(name, inst):
         return "local"
     if name in GPU_SORTERS:
         return "gpu"
@@ -442,14 +576,16 @@ def group_of(name: str, installed_set=None) -> str:
     """Stable sidebar group for ``name`` by set-membership precedence.
 
     'ready' (installed → runnable locally) | 'gpu' (NVIDIA GPU family, not
-    installed) | 'docker' (has a CPU container image) | 'unavailable'. Unlike
-    status(), this does NOT depend on the live Docker daemon, so a sorter never
-    jumps groups when Docker Desktop starts/stops - only its *selectability*
-    (runnable()) does. Installed wins first, so an installed kilosort on a GPU box
-    lands in 'ready'.
+    runnable on this machine) | 'docker' (has a CPU container image) |
+    'unavailable'. Unlike status(), this does NOT depend on the live Docker
+    daemon, so a sorter never jumps groups when Docker Desktop starts/stops - only
+    its *selectability* (runnable()) does. GPU detection is per machine and
+    cached, so it is equally stable. Installed wins first, so an installed
+    kilosort4 on a machine with a usable CUDA GPU lands in 'ready'; installed
+    without one (e.g. a Mac) it stays in 'gpu'.
     """
     inst = installed_set if installed_set is not None else installed()
-    if name in inst:
+    if _gpu_runnable(name, inst):
         return "ready"
     if name in GPU_SORTERS:
         return "gpu"
@@ -462,10 +598,11 @@ def runnable(use_docker: bool) -> list[str]:
     """Sorters the menu should offer: installed first, then (optionally) containers.
 
     With ``use_docker`` and a live Docker daemon, appends the CPU container sorters
-    that aren't already installed (GPU sorters excluded). Deduplicated.
+    that aren't already installed (GPU sorters excluded). An installed GPU sorter
+    is offered only where cuda_ready(). Deduplicated.
     """
     inst = installed()
-    out = list(inst)
+    out = [s for s in inst if _gpu_runnable(s, inst)]
     if use_docker and docker_available():
         out += sorted(CONTAINERIZED - GPU_SORTERS - set(inst))
     seen, result = set(), []
@@ -501,10 +638,11 @@ def default_sorter() -> str:
 
 
 def default_params(name: str) -> dict:
-    """SpikeInterface's default parameter dict for ``name``."""
+    """SpikeInterface's default parameter dict for ``name``, overlaid with this
+    workspace's REPO_PARAM_DEFAULTS (see there for why)."""
     import spikeinterface.sorters as ss
 
-    return ss.get_default_sorter_params(name)
+    return {**ss.get_default_sorter_params(name), **REPO_PARAM_DEFAULTS.get(name, {})}
 
 
 def param_descriptions(name: str) -> dict:
@@ -596,6 +734,8 @@ def run(name, recording, folder, *, params=None, use_docker=False, verbose=False
     params = params or {}
     if params:
         merge_params(name, params)  # validate keys; raises ValueError on unknown
+    # This workspace's defaults ride along under the caller's overrides.
+    params = {**REPO_PARAM_DEFAULTS.get(name, {}), **params}
     # Docker is a fallback for sorters you don't have - an installed sorter runs
     # natively even with Docker mode on (else it would chase a nonexistent image).
     use_container = uses_docker(name, use_docker)

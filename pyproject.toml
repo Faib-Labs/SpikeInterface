@@ -36,6 +36,26 @@ dev = [
     "pytest-asyncio>=1.4.0",
     "pytest-textual-snapshot>=1.0.0",
 ]
+# Opt-in GPU sorting (Kilosort4). CUDA PyTorch is ~2.5 GB, so it is never part of
+# a plain `uv sync`: install with `uv sync --group dev --group gpu` on a Windows or
+# Linux machine with an NVIDIA GPU (run.bat / run.ps1 add the group automatically
+# when nvidia-smi is found). macOS resolves plain PyPI torch (no CUDA there).
+gpu = [
+    "kilosort>=4,<5",
+    "torch",
+]
+
+# CUDA 12.8 torch wheels for Windows/Linux (driver >= 570 on Windows, the lab box
+# runs 591). explicit = true: only torch is ever taken from this index.
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cu128", marker = "sys_platform == 'win32' or sys_platform == 'linux'" },
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
