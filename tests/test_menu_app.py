@@ -6,6 +6,8 @@ Settings, the palette, Runs) is tested in test_spike_app.py.
 """
 from __future__ import annotations
 
+import sys
+
 import menu_app
 import ui
 from textual.widgets import Static
@@ -60,7 +62,7 @@ async def test_sort_progress_screen_renders_events(make_app):
     import sort_progress as sp  # noqa: F401 - imported for symmetry with the emitter
     app = make_app(present=True)
     async with app.run_test(size=(110, 40)) as pilot:
-        screen = menu_app.SortProgressScreen(["true"], app._accent)
+        screen = menu_app.SortProgressScreen([sys.executable, "-c", "pass"], app._accent)
         await app.push_screen(screen)
         await pilot.pause()
         for ev in [
@@ -81,7 +83,7 @@ async def test_sort_progress_screen_renders_events(make_app):
 
 class _LiveSortScreen(menu_app.SortProgressScreen):
     """SortProgressScreen with no subprocess, so the run stays RUNNING until the
-    test says otherwise (the ``["true"]`` child exits at once and the reader
+    test says otherwise (the no-op child exits at once and the reader
     synthesises `done`, which would end the run mid-assertion)."""
 
     async def _run(self) -> None:
@@ -95,7 +97,7 @@ async def test_sort_progress_shows_the_pending_phases_up_front(make_app):
     # there looking queued.
     app = make_app(present=True)
     async with app.run_test(size=(110, 40)) as pilot:
-        screen = _LiveSortScreen(["true"], app._accent)
+        screen = _LiveSortScreen([sys.executable, "-c", "pass"], app._accent)
         await app.push_screen(screen)
         await pilot.pause()
         screen.handle_event({"t": "plan", "n": 3, "phases": [
@@ -124,7 +126,7 @@ async def test_sort_progress_renders_summary_card_and_note(make_app):
     # metrics hiccup never masquerades as a total failure.
     app = make_app(present=True)
     async with app.run_test(size=(110, 40)) as pilot:
-        screen = menu_app.SortProgressScreen(["true"], app._accent)
+        screen = menu_app.SortProgressScreen([sys.executable, "-c", "pass"], app._accent)
         await app.push_screen(screen)
         await pilot.pause()
         for ev in [
@@ -152,8 +154,9 @@ async def test_sort_progress_surfaces_real_error_from_log(make_app, tmp_path):
     # (a hard crash) must not collapse to a blank "sort exited (1)". The screen
     # captures the child's stderr to the log, then surfaces its tail as the real cause.
     log = tmp_path / "sort.log"
-    argv = ["sh", "-c",
-            "echo 'TypeError: unexpected keyword argument gap_tolerance_ms' >&2; exit 1"]
+    argv = [sys.executable, "-c",
+            "import sys; sys.stderr.write('TypeError: unexpected keyword argument "
+            "gap_tolerance_ms\\n'); sys.exit(1)"]
     app = make_app(present=True)
     async with app.run_test(size=(110, 40)) as pilot:
         screen = menu_app.SortProgressScreen(argv, app._accent, log_path=str(log))
@@ -182,7 +185,7 @@ async def test_sort_progress_renders_substep_and_detail(make_app):
 
     app = make_app(present=True)
     async with app.run_test(size=(110, 40)) as pilot:
-        screen = _NoRun(["true"], app._accent)
+        screen = _NoRun([sys.executable, "-c", "pass"], app._accent)
         await app.push_screen(screen)
         await pilot.pause()
         for ev in [

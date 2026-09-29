@@ -5,6 +5,8 @@ The modal screens v2 reuses are tested in test_menu_app.py.
 """
 from __future__ import annotations
 
+import sys
+
 import journey
 import menu_app
 import spike_app
@@ -601,7 +603,7 @@ async def test_choosing_an_undownloaded_docker_sorter_downloads_or_asks_for_dock
 
 async def test_cancelling_a_sort_mid_run_returns_home_with_nothing_recorded(make_app):
     app = make_app(present=True)
-    app.c.sort_command = lambda span: ["sleep", "30"]
+    app.c.sort_command = lambda span: [sys.executable, "-c", "import time; time.sleep(30)"]
     async with app.run_test(size=(110, 40)) as pilot:
         await pilot.press("3", "f")
         await pilot.pause()
@@ -694,6 +696,39 @@ async def test_v_on_judge_opens_the_units_real_plots_building_them_first(make_ap
         assert not isinstance(app.screen, spike_app.CommandScreen)
         card = app.query_one("#judge #card", Static).render().plain
         assert "AT A GLANCE" in card and "full plots" in card
+
+
+async def test_i_on_judge_opens_the_gui_on_the_highlighted_unit(make_app):
+    app = make_app(present=True)
+    async with app.run_test(size=(110, 40)) as pilot:
+        await pilot.press("4")
+        await pilot.pause()
+        unit = app.query_one("#judge")._unit_id()
+        await pilot.press("i")
+        await pilot.pause()
+        assert app.c.ran[-1] == ("gui", None) and app.c.ran_unit == unit
+        app.do("gui")                                  # the palette's GUI: no unit
+        await pilot.pause()
+        assert app.c.ran_unit is None
+
+
+async def test_command_clock_stops_when_the_command_ends(make_app, monkeypatch):
+    """F18 was the dialog, not the build: the done clock kept counting until the
+    dialog closed, so a 6 s build read 1:03."""
+    app = make_app(present=True)
+    async with app.run_test(size=(110, 40)) as pilot:
+        app.do("explore")
+        await pilot.pause()
+        screen = app.screen
+        assert isinstance(screen, spike_app.CommandScreen)
+        assert await _wait(pilot, lambda: screen._done is not None)
+        await pilot.pause(0.3)
+        first = screen.query_one("#cbody", Static).render().plain.split("\n")[0]
+        real = spike_app.monotonic
+        monkeypatch.setattr(spike_app, "monotonic", lambda: real() + 125)
+        screen._repaint()
+        assert screen.query_one("#cbody", Static).render().plain.split("\n")[0] == first
+        assert "done · 0:0" in first
 
 
 # --- the Windows audit (docs/audits/WINDOWS_AUDIT_2026-09-28.md) ---------------- #
@@ -832,7 +867,9 @@ async def test_sort_pane_without_a_gpu_note_says_nothing(make_app):
 def test_data_pane_names_this_computers_file_manager():
     hint = next(h for k, _a, _t, h, _n in spike_app.DataPane.ROWS if k == "o")
     assert hint == f"in {ui.file_manager()}" and "Finder / Explorer" not in hint
-    assert ui.file_manager() in ("Explorer", "Finder", "the file manager")
+    assert ui.file_manager_for("win32") == "Explorer"
+    assert ui.file_manager_for("darwin") == "Finder"
+    assert ui.file_manager_for("linux") == "the file manager"
 
 
 def test_reproduce_table_puts_the_canary_first_with_every_column():

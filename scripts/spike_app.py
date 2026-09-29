@@ -128,7 +128,7 @@ class Controller(Protocol):
     def get_overrides(self, sorter: str) -> dict: ...
     def set_params(self, sorter: str, overrides: dict) -> None: ...
     def set_theme(self, name: str) -> str: ...
-    def run(self, key: str, span) -> "tuple[bool, str, bool]": ...
+    def run(self, key: str, span, unit=None) -> "tuple[bool, str, bool]": ...
     def run_compare(self, pair) -> "tuple[bool, str, bool]": ...
     def record_result(self, key: str, ok: bool) -> None: ...
     def reopen_last(self) -> "tuple[bool, str]": ...
@@ -183,7 +183,8 @@ def key_line(items, width: int) -> Text:
             out.append(t)
         return out
 
-    for pad, gap, most in ((True, 3, 1), (True, 2, 1), (True, 2, 2), (False, 2, 99)):
+    for pad, gap, most in ((True, 3, 1), (True, 2, 1), (True, 2, 2), (True, 1, 2),
+                           (False, 2, 99)):
         lines = _flow(parts(pad), gap, width)
         if len(lines) <= most:
             break
@@ -496,8 +497,10 @@ class CommandScreen(ModalScreen):
                                               stdin=subprocess.DEVNULL, env=env, **kw)
                 rc = self._proc.wait()
             ok = rc == 0
+            self._t_end = monotonic()          # the clock stops with the command
             self._done = (ok, "" if ok else f"exited ({rc})")
         except Exception as e:  # noqa: BLE001 - a launch failure is a result, not a crash
+            self._t_end = monotonic()
             self._done = (False, f"couldn't start: {e}")
 
     def _tail(self) -> "list[str]":
@@ -1540,7 +1543,7 @@ class ProbePane(Pane):
     DEFAULT_CSS = """
     ProbePane #prow { height: 1fr; }
     ProbePane #pleft { width: 1fr; height: 1fr; }
-    ProbePane #pvals { height: auto; margin: 0 0 1 0; }
+    ProbePane #pvals { height: auto; max-height: 60%; overflow-y: auto; margin: 0 0 1 0; }
     ProbePane #plib { height: 1fr; min-height: 4; border: none; padding: 0; }
     ProbePane #plib:focus { border: none; }
     ProbePane #pdraw { width: 30; height: 1fr; padding: 0 0 0 2; border-left: $divider $panel-lighten-1; }
@@ -1623,7 +1626,8 @@ class ProbePane(Pane):
             row(_m.probe_param_label(k), v,
                 "bold" if det["kind"] not in ("imported", "file") else "")
         t.append("  derived\n", style=f"bold {SEC}")
-        row("contacts", feats.get("n", "?"))
+        if "n" not in params:                 # a linear probe states it above, as a value
+            row("contacts", feats.get("n", "?"))
         row("layout", feats.get("layout", "?"))
         row("closest pitch", f"{feats.get('min_pitch_um', '?')} µm")
         row("density", feats.get("density_class", "?"))
@@ -2128,7 +2132,7 @@ class JudgePane(Pane):
         self.a.open_units(self._unit_id())
 
     def action_inspect(self) -> None:
-        self.a.do("gui")
+        self.a.do("gui", unit=self._unit_id())        # the GUI opens on this unit
 
     def action_apply(self) -> None:
         self.a.go(5)
@@ -2527,7 +2531,7 @@ class SpikeApp(App):
             self._open_theme(after=lambda: screen._fill())
 
     # -- the one action router ------------------------------------------------ #
-    def do(self, key: str) -> None:
+    def do(self, key: str, unit=None) -> None:
         c = self.c
         present = bool((c.data_report or {}).get("present"))
         needs = {a["key"]: a.get("needs_data") for a in c.actions}
@@ -2583,7 +2587,7 @@ class SpikeApp(App):
         elif key == "compare":
             self._compare()
         elif key in ("gui", "traces"):
-            self._suspend_run(key)
+            self._suspend_run(key, unit if key == "gui" else None)
         elif key == "units":
             self.open_units(None)
         elif key in ("probe_edit", "probe_new", "probe_import"):
@@ -2741,12 +2745,15 @@ class SpikeApp(App):
         self.push_screen(busy, done)
         self.run_worker(work, thread=True)
 
-    def _suspend_run(self, key: str) -> None:
+    def _suspend_run(self, key: str, unit=None) -> None:
+        """A Qt window (gui, traces) in the suspended terminal. ``unit`` opens the
+        GUI on that unit (4 Judge's highlighted one)."""
+        kw = {"unit": unit} if unit is not None else {}
         try:
             with self.suspend():
-                ok, message, changed = self.c.run(key, None)
+                ok, message, changed = self.c.run(key, None, **kw)
         except SuspendNotSupported:
-            ok, message, changed = self.c.run(key, None)
+            ok, message, changed = self.c.run(key, None, **kw)
         except Exception as e:  # noqa: BLE001
             ok, message, changed = False, f"{key} failed: {e!r}", False
         self._msg = Text(message, style=_m._result_style(ok, message))

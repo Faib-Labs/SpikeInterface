@@ -1580,7 +1580,7 @@ class ProbeEditorScreen(ModalScreen):
         width: 72; max-width: 94%; height: auto; max-height: 90%;
         border: round $accentcolor; background: $surface; padding: 0 2; overflow-y: auto;
     }
-    ProbeEditorScreen #petitle { dock: top; text-style: bold; color: $accentcolor;
+    ProbeEditorScreen #petitle { text-style: bold; color: $accentcolor;
         height: 2; padding: 1 0 0 0; }
     ProbeEditorScreen .perow { height: auto; padding: 0 0 1 0; }
     ProbeEditorScreen .pelabel { color: $accentcolor; text-style: bold; }
@@ -1631,7 +1631,10 @@ class ProbeEditorScreen(ModalScreen):
         return t
 
     def on_mount(self) -> None:
-        self._fields["name"].focus()
+        self._fields["name"].focus(scroll_visible=False)
+        # Focusing scrolls the dialog to the input; the title and the first label
+        # belong in view when the editor opens.
+        self.call_after_refresh(lambda: self.query_one("#dialog").scroll_home(animate=False))
 
     def action_cancel(self) -> None:
         self.dismiss(None)

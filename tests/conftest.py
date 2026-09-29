@@ -16,15 +16,19 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
+import ui  # noqa: E402
+
+# The view sniffs its host: classic-console glyphs (ui.legacy_console) and the
+# file manager's name (Explorer / Finder). Tests and snapshot baselines must not
+# depend on which terminal or OS ran pytest, so both are pinned - before journey
+# and spike_app build their action tables from them.
+ui.set_legacy_glyphs(False)
+ui.file_manager = lambda: ui.file_manager_for("win32")
+
 import sort_summary as _ss  # noqa: E402 - SI-free import; the fake quotes its words
 
 import journey  # noqa: E402 - pure; the one action table the palette lists
 import settings as user_settings  # noqa: E402 - pure; the one settings schema
-import ui  # noqa: E402
-
-# The view picks classic-console glyphs by sniffing the terminal (ui.legacy_console);
-# tests and snapshot baselines must not depend on which terminal ran pytest.
-ui.set_legacy_glyphs(False)
 
 ACTIONS = journey.ACTIONS
 
@@ -304,7 +308,7 @@ class FakeController:
 
         self.commands.append((key, run_id))
         log = _P(tempfile.gettempdir()) / f"spike_fake_{key}.log"
-        out = {"argv": ["true"], "title": f"Running {key}", "log": log, "open": None,
+        out = {"argv": [sys.executable, "-c", "pass"], "title": f"Running {key}", "log": log, "open": None,
                "report": None}
         if key == "reproduce":
             rep = _P(tempfile.gettempdir()) / "spike_fake_reproduce.json"
@@ -648,8 +652,9 @@ class FakeController:
         self.record_result("compare", True)
         return True, f"✓ compared {pair}", True
 
-    def run(self, key: str, span: str | None) -> tuple[bool, str, bool]:
+    def run(self, key: str, span: str | None, unit=None) -> tuple[bool, str, bool]:
         self.ran.append((key, span))
+        self.ran_unit = unit
         self.record_result(key, True)
         return True, f"✓ ran {key}", key in ("sort", "compare")
 
@@ -677,7 +682,7 @@ class FakeController:
 
     def report_command(self) -> list[str]:
         # Harmless argv for BuildProgressScreen tests (exits 0 at once).
-        return ["true"]
+        return [sys.executable, "-c", "pass"]
 
     def report_log_path(self):
         return None
@@ -686,7 +691,7 @@ class FakeController:
         # A harmless argv so SortProgressScreen's worker can spawn + exit cleanly in
         # tests (no real run_sorting.py / SpikeInterface). ``true`` exits 0 at once.
         self.sort_span = span
-        return ["true"]
+        return [sys.executable, "-c", "pass"]
 
     def sort_log_path(self, span: str | None = None):
         # No stderr capture in tests (the fake argv writes nothing); None makes the

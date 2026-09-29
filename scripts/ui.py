@@ -341,10 +341,10 @@ _TRAILING = " ·,;:-(–"
 def ellipsis_cut(text: str, width: int) -> "int | None":
     """Where to cut ``text`` so that it plus ``…`` fits ``width`` (None: it fits).
 
-    The cut lands on a word boundary - before a space, or just after a path
-    separator or hyphen - as long as that keeps at least half the room; only a
-    single long token (an id, a hash) is cut inside. Dangling separators (" ·",
-    ",", " -") go with the cut, so the ellipsis never follows punctuation.
+    The cut lands on the last word boundary that fits - before a space, or just
+    after a path separator or hyphen; only text with no boundary at all (one id,
+    one hash) is cut inside. Dangling separators (" ·", ",", " -") go with the
+    cut, so the ellipsis never follows punctuation.
     """
     if len(text) <= width:
         return None
@@ -354,11 +354,9 @@ def ellipsis_cut(text: str, width: int) -> "int | None":
         if text[i] == " " or text[i - 1] in "/\\-":
             cut = i
             break
-    if cut < room // 2:
-        cut = room
     while cut > 0 and text[cut - 1] in _TRAILING:
         cut -= 1
-    return cut
+    return cut or room
 
 
 def ellipsize(text: str, width: int) -> str:
@@ -372,8 +370,8 @@ def ellipsize(text: str, width: int) -> str:
 
 def wrap(text: str, width: int) -> "list[str]":
     """``text`` as lines of at most ``width``, broken between words; a token longer
-    than a line (a path) breaks just after a path separator, never mid-name
-    unless it has none."""
+    than a line (a path, an id) breaks just after a path separator, hyphen or
+    underscore, and mid-name only when it has none."""
     import textwrap
 
     width = max(1, width)
@@ -383,7 +381,7 @@ def wrap(text: str, width: int) -> "list[str]":
                               break_on_hyphens=False) or [""]
         for ln in lines:
             while len(ln) > width:
-                cut = max(ln.rfind("/", 0, width), ln.rfind("\\", 0, width)) + 1
+                cut = max(ln.rfind(sep, 0, width) for sep in ("/", "\\", "-", "_")) + 1
                 if cut <= 0:
                     cut = width
                 out.append(ln[:cut])
@@ -427,9 +425,14 @@ def display_path(path, width: "int | None" = None) -> str:
     return ellipsize(ELLIPSIS + sep + parts[-1], width)
 
 
+def file_manager_for(platform: str) -> str:
+    """What ``platform`` (a ``sys.platform`` value) calls the app that shows folders."""
+    return {"win32": "Explorer", "darwin": "Finder"}.get(platform, "the file manager")
+
+
 def file_manager() -> str:
     """What this computer calls the app that shows folders."""
-    return {"win32": "Explorer", "darwin": "Finder"}.get(sys.platform, "the file manager")
+    return file_manager_for(sys.platform)
 
 
 # --------------------------------------------------------------------------- #
