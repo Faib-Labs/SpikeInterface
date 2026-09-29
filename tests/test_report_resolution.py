@@ -128,22 +128,33 @@ def test_action_report_builds_with_resolved_sorter(universe, tmp_path, monkeypat
     assert calls["analyzer_dir"] == tmp_path / "outputs" / "tridesclous2" / "analyzer"
 
 
-def test_bare_make_report_invocation():
-    # The exact reported crash command. stdin=DEVNULL pins the non-TTY path
-    # even under `pytest -s`, so no browser ever opens. Rebuilding the real
-    # outputs/report.html is the command's documented job (a conscious choice);
-    # the mtime check proves a fresh build, not a stale-file pass. Skips on a
-    # data-less clone.
+def test_bare_make_report_invocation(tmp_path):
+    # The exact reported crash command, run as a subprocess from a sandbox copy
+    # of the code (check_workbench's sandbox: REPO_ROOT is the copy, the recording
+    # is read in place) holding a copy of one saved sort. Building the REAL
+    # outputs/report.html here made the app flag the user's report as "built
+    # outside Spike" after every suite run (audit F9); the real file must come
+    # out untouched. stdin=DEVNULL pins the non-TTY path, so no browser opens.
+    # Skips on a data-less clone.
+    import shutil
+
+    import check_workbench
     import runs   # the store knows where a sort lives; a raw glob no longer does
 
-    if not runs.saved_sorters(outputs=ROOT / "outputs"):
+    saved = runs.saved_sorters(outputs=ROOT / "outputs")
+    if not saved:
         pytest.skip("no saved sort - the bare invocation would honestly error")
-    out = ROOT / "outputs" / "report.html"
-    before = out.stat().st_mtime if out.exists() else 0.0
+    data_dir = sim._load_config().get("data_dir") or ROOT
+    box = check_workbench.build_sandbox(ROOT, data_dir, parent=tmp_path)
+    shutil.copytree(ROOT / "outputs" / saved[0], box / "outputs" / saved[0],
+                    ignore=shutil.ignore_patterns("sorter_output"))
+    real = ROOT / "outputs" / "report.html"
+    real_before = real.stat().st_mtime_ns if real.exists() else None
     res = subprocess.run(
-        [sys.executable, str(ROOT / "scripts" / "make_report.py")],
+        [sys.executable, str(box / "scripts" / "make_report.py")],
         capture_output=True, text=True, encoding="utf-8", errors="replace",
-        stdin=subprocess.DEVNULL, timeout=300, cwd=ROOT)
+        stdin=subprocess.DEVNULL, timeout=300, cwd=box)
     assert res.returncode == 0, res.stderr[-800:]
     assert "TypeError" not in res.stderr
-    assert out.exists() and out.stat().st_mtime > before
+    assert (box / "outputs" / "report.html").is_file()
+    assert (real.stat().st_mtime_ns if real.exists() else None) == real_before
