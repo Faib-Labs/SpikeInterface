@@ -337,7 +337,7 @@ def test_a_pass_on_too_few_spikes_is_hedged_not_called_strong():
     assert r["n_strong"] == 1 and r["n_thin"] == 2
     assert by[0]["strong"] is True and by[0]["verdict_word"] == "strong"
     assert by[2]["strong"] is False and by[2]["thin"] == "few"
-    assert by[2]["verdict_word"] == "passes the rule · too few spikes to judge"
+    assert by[2]["verdict_word"] == "passes the rule, but too few spikes to judge isolation"
     # The headline splits, and the dashboard's line comes from the same fields.
     assert r["headline"] == "1 strong unit (ch 5) · 2 more pass the rule on thin evidence"
     assert r["site_line"] == "strong at ch 5 · 2 more pass the rule on thin evidence"

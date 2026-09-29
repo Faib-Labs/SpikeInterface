@@ -249,7 +249,7 @@ _ISOLATION_DIRECTION = {"nn_hit_rate": "min", "l_ratio": "max", "isolation_dista
 # and "we counted, and there are few" are different facts (review F4).
 VERDICT_WORDS = {True: "strong", False: "sub-threshold", None: "not judged"}
 THIN_WORDS = {
-    "few": "passes the rule · too few spikes to judge",
+    "few": "passes the rule, but too few spikes to judge isolation",
     "unknown": "passes the rule · spike count unknown",
 }
 UNKNOWN_SPIKES_PHRASE = "spike count unknown - isolation not judged"

@@ -67,8 +67,9 @@ every screen of the app. It works in a **temporary copy** of the project, so it 
 touches your saved sorts, labels or settings.
 
 Every line should read **PASS**, except gui and traces, which read **MANUAL** because
-they open desktop windows (step 3 covers them). The command exits with code 0 when
-nothing failed.
+they open desktop windows (step 3 covers them). On a computer with an NVIDIA GPU and the
+gpu group installed, the kilosort4 line runs a short Kilosort4 sort on the GPU; anywhere
+else it reads **SKIPPED** and says why. The command exits with code 0 when nothing failed.
 
 ## 3. Look at the app (10 minutes)
 

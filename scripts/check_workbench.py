@@ -37,11 +37,12 @@ Each line is one function::
     FAIL     it does not; the error and the tail of its log follow the line
     MANUAL   a desktop window a person has to look at; the line says what to click
              (the libraries it needs were checked automatically)
-    SKIPPED  not run because a step it needs did not pass (named on the line)
+    SKIPPED  not run because a step it needs did not pass (named on the line), or it
+             does not apply to this computer (kilosort4 without a ready NVIDIA GPU)
 
 The exit code is 0 only when nothing FAILed. ``--only`` takes a comma list of step
 names (install, data, probe, settings, sort, explore, judge, apply, report, phy,
-compare, reproduce, recipe, runs, app, gui) and also runs whatever those steps
+compare, kilosort4, reproduce, recipe, runs, app, gui) and also runs whatever those steps
 need - the sandbox starts empty, so judging needs a sort first.
 
 Windows notes: no symlinks anywhere, pathlib throughout, children started with
@@ -87,7 +88,8 @@ STEPS = [
     ("install", ()), ("data", ()), ("probe", ("data",)), ("settings", ()),
     ("sort", ("data", "settings")), ("explore", ("data",)), ("judge", ("sort",)),
     ("units", ("sort",)), ("apply", ("judge",)), ("report", ("apply",)), ("phy", ("sort",)),
-    ("compare", ("sort",)), ("reproduce", ("sort",)), ("recipe", ("sort",)),
+    ("compare", ("sort",)), ("kilosort4", ("data", "settings")), ("reproduce", ("sort",)),
+    ("recipe", ("sort",)),
     ("runs", ("sort",)), ("app", ()), ("gui", ()),
 ]
 NEEDS = dict(STEPS)
@@ -648,6 +650,27 @@ def check_compare(ctx):
     return "PASS", (f"{second} sort: {r['units']} units, noise floor {r['noise']:.2f} µV · "
                     f"outputs/comparison.html ({first} vs {second}, "
                     f"{page.stat().st_size / 1e6:.1f} MB)")
+
+
+def check_kilosort4(ctx):
+    """The GPU sorter, where this computer can run it: a short kilosort4 sort started
+    exactly as the app starts it, held to the same noise-floor canary as every sorter."""
+    import sorters
+
+    if not sorters.cuda_ready():
+        return "SKIPPED", f"not applicable here: {sorters.gpu_note()}"
+    c = ctx.c
+    first = c.active_sorter
+    if not c.set_active_by_name("kilosort4"):
+        raise Fail("CUDA is ready but the app does not offer kilosort4 as a sorter")
+    try:
+        r = sort_active(ctx)
+    finally:
+        c.set_active_by_name(first)
+    _canary(r["noise"], "kilosort4 sort", r["log"])
+    return "PASS", (f"kilosort4 on the NVIDIA GPU: {r['units']} units · noise floor "
+                    f"{r['noise']:.2f} µV (canary {NOISE_CANARY_UV[0]:g}-{NOISE_CANARY_UV[1]:g}) · "
+                    f"run {r['run_id']}")
 
 
 def check_reproduce(ctx):

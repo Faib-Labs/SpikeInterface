@@ -252,13 +252,16 @@ placeholder (no two channels neighbours) remains available.
   `?` help, `q` quit. Every other letter belongs to one pane and is printed on that pane's
   key line; `ui.HELP_TOPICS` names them all (pinned against the panes' bindings).
 - **A bare run on a non-TTY builds the report** rather than opening the app - a piped or CI
-  invocation silently runs the `report` action.
+  invocation silently runs the `report` action. Every "is this a terminal" gate goes through
+  `ui.stdin_is_terminal()`, never bare `sys.stdin.isatty()`: on Windows NUL (a child's
+  `stdin=DEVNULL`) reports isatty True, which once made every child command open a browser.
 - Sorting runs *in-UI* via a `run_sorting.py --progress json` subprocess, never `suspend()`;
   explore / verify / apply / Phy export+import / sweep / reproduce run as logged child
   processes (`CommandScreen`, logs in `outputs/logs/`). Only the Qt windows (gui, traces)
   suspend the app, re-invoking the launcher (`_self`).
 - Every panel truncates its own lines to the live width (Textual re-wraps option prompts, so
-  an overlong row becomes two). The key line drops whole items, never half a label. 80×24
+  an overlong row becomes two). The key line never drops a key: it wraps whole items onto
+  more lines, then compacts them (`ui` key_line; pinned at 80x24 and 64 columns). 80×24
   and 64 columns draw every pane (pinned by the Pilot size test and the SVG snapshots).
 
 ## Conventions

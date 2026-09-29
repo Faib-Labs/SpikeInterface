@@ -39,3 +39,15 @@ def test_building_and_removing_the_sandbox_leaves_real_state_untouched(tmp_path)
     box = cw.build_sandbox(ROOT, ROOT, parent=tmp_path)
     assert cw.remove_sandbox(box) and not box.exists()
     assert cw.state_changes(before, cw.snapshot_state(ROOT)) == []
+
+
+def test_kilosort4_step_is_skipped_not_failed_without_a_ready_gpu(monkeypatch):
+    # The harness is the Windows acceptance test on every machine, GPU or not: where
+    # CUDA is not ready the kilosort4 line says why and never FAILs the run.
+    import sorters
+
+    monkeypatch.setattr(sorters, "cuda_ready", lambda: False)
+    monkeypatch.setattr(sorters, "gpu_note", lambda: "needs an NVIDIA GPU")
+    status, evidence = cw.check_kilosort4(ctx=None)
+    assert status == "SKIPPED" and "needs an NVIDIA GPU" in evidence
+    assert ("kilosort4", ("data", "settings")) in cw.STEPS
