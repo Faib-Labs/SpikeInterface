@@ -16,6 +16,8 @@ every snapshot is deterministic.
 """
 from __future__ import annotations
 
+import sys
+
 import pytest_textual_snapshot
 
 import menu_app  # conftest puts scripts/ on sys.path
@@ -203,7 +205,7 @@ def test_sort_progress_mid_sort(snap_compare, make_app):
 
     async def push_and_feed(pilot):
         await pilot.pause()
-        screen = FrozenSortScreen(["true"], pilot.app._accent)
+        screen = FrozenSortScreen([sys.executable, "-c", "pass"], pilot.app._accent)
         await pilot.app.push_screen(screen)
         await pilot.pause()
         for ev in MID_SORT_EVENTS:
@@ -218,7 +220,7 @@ def test_sort_progress_done_with_note(snap_compare, make_app):
 
     async def push_and_feed(pilot):
         await pilot.pause()
-        screen = FrozenSortScreen(["true"], pilot.app._accent)
+        screen = FrozenSortScreen([sys.executable, "-c", "pass"], pilot.app._accent)
         await pilot.app.push_screen(screen)
         await pilot.pause()
         for ev in DONE_EVENTS:

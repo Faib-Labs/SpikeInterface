@@ -29,6 +29,7 @@ import blackrock_io as bio
 import curation
 import runs
 import sort_summary
+import ui
 
 # Spike 2.0 action table - (key, title, hint, needs_data, stage). Every action the
 # app can run, as the palette (`/`) lists it; ``stage`` is the rail stage (1-6) it
@@ -38,7 +39,7 @@ import sort_summary
 ACTIONS = [
     ("stage:1",     "Go to 1 Data",              "the recording files and where they are", False, 1),
     ("folder",      "Choose the data folder",    "point Spike at another recording",        False, 1),
-    ("open_folder", "Open the data folder",      "in Finder / Explorer",                    False, 1),
+    ("open_folder", "Open the data folder",      f"in {ui.file_manager()}",                 False, 1),
     ("explore",     "Explore the recording",     "static figures: LFP, events, rates",       True, 1),
     ("traces",      "Watch the raw traces",      "scroll the signal in a window",            True, 1),
     ("verify",      "Check the install",         "every library and loader, pass or fail",  False, 1),

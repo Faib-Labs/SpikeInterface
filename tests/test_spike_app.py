@@ -5,11 +5,16 @@ The modal screens v2 reuses are tested in test_menu_app.py.
 """
 from __future__ import annotations
 
+import sys
+
 import journey
 import menu_app
 import spike_app
 import ui
 from textual.widgets import OptionList, Static
+
+
+AMBER_ROLE = spike_app.AMBER
 
 
 def _plain(app, sel) -> str:
@@ -126,7 +131,7 @@ async def test_probe_pane_shows_every_value_and_enter_activates(make_app):
         await pilot.press("2")
         await pilot.pause()
         vals = app.query_one("#probe #pvals", Static).render().plain
-        for word in ("ACTIVE PROBE", "editable", "pitch um", "derived", "contacts",
+        for word in ("ACTIVE PROBE", "editable", "pitch (µm)", "derived", "contacts",
                      "closest pitch", "this recording", "saved in"):
             assert word in vals, word
         ol = app.query_one("#plib", OptionList)
@@ -240,6 +245,9 @@ async def test_judge_queue_puts_flagged_units_first_and_shows_evidence(make_app)
         ol = app.query_one("#queue", OptionList)
         ids = _ids(ol)
         assert ids[0] is None and ids[1] in ("1", "2")     # "flagged" heading, then a flagged unit
+        # F17: "flagged first" is true on screen - the flagged rows carry the mark.
+        assert "flagged first" in _plain(app, "#qhead")
+        assert str(ol.get_option_at_index(1).prompt).rstrip().endswith("!")
         card = app.query_one("#judge #card", Static).render().plain
         assert "UNIT" in card and "SHAPE ON CONTACTS" in card
         assert "refractory window" in card and "spikes inside it" in card
@@ -426,11 +434,18 @@ async def test_runs_screen_reproduces_and_shows_the_match_report(make_app):
         await pilot.pause()
         assert isinstance(app.screen, spike_app.CommandScreen)
         assert await _wait(pilot, lambda: app.screen._done is not None)
+        await pilot.pause(0.3)
+        # F5: the finished dialog shows the match report from its JSON, as a
+        # table - not the tail of the log.
+        body = app.screen.query_one("#cbody", Static).render().plain
+        for word in ("criterion", "recorded", "regenerated", "tolerance", "verdict",
+                     "noise floor", "WITHIN TOLERANCE", "VERDICT  REGENERATED"):
+            assert word in body, word
         await pilot.press("enter")
         await pilot.pause()
-        assert isinstance(app.screen, spike_app.ReproduceReportScreen)
-        body = app.screen.query_one("#rbody", Static).render().plain
-        assert "noise floor" in body and "WITHIN TOLERANCE" in body and "REGENERATED" in body
+        assert isinstance(app.screen, spike_app.RunsScreen)   # no second copy of the table
+        status = app.screen_stack[0].query_one("#status", Static).render().plain
+        assert "REGENERATED" in status
 
 
 def test_help_names_every_global_key_and_every_pane_key():
@@ -462,7 +477,30 @@ async def test_every_pane_draws_at_small_and_wide_sizes(make_app):
                 await pilot.pause()
                 assert "couldn't draw" not in _plain(app, "#status"), (size, n)
                 keys = _plain(app, "#keys")
-                assert len(keys) <= size[0] - 2
+                assert all(len(ln) <= size[0] - 2 for ln in keys.split("\n"))
+
+
+async def test_key_lines_never_drop_a_key_at_80x24_or_64_columns(make_app):
+    """GOAL_V2: every key a pane accepts is printed on its key line. At 80x24 the
+    audit (F6) found Probe losing x/esc, Sort m/r and Judge i/a; the line now wraps
+    (or goes compact) instead of dropping them."""
+    app_wide = [("/", "find"), (",", "settings"), ("?", "help"), ("q", "quit")]
+    for size in ((80, 24), (64, 20)):
+        app = make_app(present=True)
+        async with app.run_test(size=size) as pilot:
+            for n in range(0, 7):
+                app.go(n)
+                await pilot.pause()
+                keys = _plain(app, "#keys")
+                assert all(len(ln) <= size[0] - 2 for ln in keys.split("\n")), (size, n)
+                pane = app.pane()
+                for k, label in [*pane.keys(), *app_wide, ("esc" if n else "1-6",
+                                                           "home" if n else "stages")]:
+                    assert f"{k} " in keys and label in keys, (size, n, k, label)
+                if n:
+                    printed = {k for k, _l in pane.keys()}
+                    for b in type(pane).BINDINGS:
+                        assert b.key in printed or b.key == "enter" and "↵" in printed, (n, b.key)
 
 
 async def test_splash_shows_the_checklist_and_any_key_skips_it():
@@ -480,13 +518,15 @@ async def test_splash_shows_the_checklist_and_any_key_skips_it():
 
 
 # --- pure painters --------------------------------------------------------------- #
-def test_key_line_drops_whole_items_never_half_a_label():
+def test_key_line_wraps_whole_items_and_never_drops_a_key():
     items = [("f", "folder"), ("o", "open"), ("e", "explore"), ("t", "traces")]
+    assert "\n" not in spike_app.key_line(items, 80).plain      # one line when it fits
     for width in (10, 20, 30, 80):
         t = spike_app.key_line(items, width)
-        assert len(t) <= width
-        for _k, label in items:
-            assert (label in t.plain) or (label[:3] not in t.plain)
+        lines = t.plain.split("\n")
+        assert all(len(ln) <= width for ln in lines), width
+        for k, label in items:
+            assert any(f"{k} " in ln and label in ln for ln in lines), (width, label)
 
 
 def test_rail_fits_every_width_and_marks_the_current_stage():
@@ -563,7 +603,7 @@ async def test_choosing_an_undownloaded_docker_sorter_downloads_or_asks_for_dock
 
 async def test_cancelling_a_sort_mid_run_returns_home_with_nothing_recorded(make_app):
     app = make_app(present=True)
-    app.c.sort_command = lambda span: ["sleep", "30"]
+    app.c.sort_command = lambda span: [sys.executable, "-c", "import time; time.sleep(30)"]
     async with app.run_test(size=(110, 40)) as pilot:
         await pilot.press("3", "f")
         await pilot.pause()
@@ -575,6 +615,8 @@ async def test_cancelling_a_sort_mid_run_returns_home_with_nothing_recorded(make
         await _wait(pilot, lambda: not isinstance(app.screen, menu_app.SortProgressScreen))
         assert app._stage == 0 and app.c.last_result is None
         assert "cancel" in _plain(app, "#status").lower()
+        # F12: a cancel you asked for is not a failure - amber, never failure red.
+        assert app._msg.style == AMBER_ROLE != menu_app._result_style(False, "✗ sort failed")
 
 
 async def test_judge_never_draws_the_previous_runs_evidence_after_a_new_sort(make_app):
@@ -654,3 +696,282 @@ async def test_v_on_judge_opens_the_units_real_plots_building_them_first(make_ap
         assert not isinstance(app.screen, spike_app.CommandScreen)
         card = app.query_one("#judge #card", Static).render().plain
         assert "AT A GLANCE" in card and "full plots" in card
+
+
+async def test_i_on_judge_opens_the_gui_on_the_highlighted_unit(make_app):
+    app = make_app(present=True)
+    async with app.run_test(size=(110, 40)) as pilot:
+        await pilot.press("4")
+        await pilot.pause()
+        unit = app.query_one("#judge")._unit_id()
+        await pilot.press("i")
+        await pilot.pause()
+        assert app.c.ran[-1] == ("gui", None) and app.c.ran_unit == unit
+        app.do("gui")                                  # the palette's GUI: no unit
+        await pilot.pause()
+        assert app.c.ran_unit is None
+
+
+async def test_command_clock_stops_when_the_command_ends(make_app, monkeypatch):
+    """F18 was the dialog, not the build: the done clock kept counting until the
+    dialog closed, so a 6 s build read 1:03."""
+    app = make_app(present=True)
+    async with app.run_test(size=(110, 40)) as pilot:
+        app.do("explore")
+        await pilot.pause()
+        screen = app.screen
+        assert isinstance(screen, spike_app.CommandScreen)
+        assert await _wait(pilot, lambda: screen._done is not None)
+        await pilot.pause(0.3)
+        first = screen.query_one("#cbody", Static).render().plain.split("\n")[0]
+        real = spike_app.monotonic
+        monkeypatch.setattr(spike_app, "monotonic", lambda: real() + 125)
+        screen._repaint()
+        assert screen.query_one("#cbody", Static).render().plain.split("\n")[0] == first
+        assert "done · 0:0" in first
+
+
+# --- the Windows audit (docs/audits/WINDOWS_AUDIT_2026-09-28.md) ---------------- #
+def test_ellipsize_cuts_at_a_word_with_an_ellipsis():
+    """F6/F11: one way to cut text, at a word boundary, never mid-word."""
+    assert ui.ellipsize("30 s test only", 11) == "30 s test…"
+    assert ui.ellipsize("Independent channels (placeholder)", 24) == "Independent channels…"
+    assert ui.ellipsize("auto-sizes to the recording", 18) == "auto-sizes to the…"
+    assert ui.ellipsize("fits", 10) == "fits"
+    assert ui.ellipsize("abcdefghijklmnop", 8) == "abcdefg…"      # one long token: hard cut
+    for text in ("waveforms + correlograms windows", "every unit's metrics, plus spikes"):
+        for w in range(6, len(text)):
+            out = ui.ellipsize(text, w)
+            assert len(out) <= w and out.endswith("…")
+
+
+def test_paths_read_relative_to_the_project_and_wrap_at_separators():
+    inside = ui.REPO_ROOT / "outputs" / "tridesclous2" / "runs" / "20260928-004226-03f42a"
+    assert ui.display_path(inside) == "outputs/tridesclous2/runs/20260928-004226-03f42a"
+    assert ui.display_path("outputs/report.html") == "outputs/report.html"
+    far = str(ui.REPO_ROOT.anchor) + "elsewhere/very/deep/folder/tree/run-folder-name"
+    short = ui.display_path(far, 30)
+    assert len(short) <= 30 and short.endswith("run-folder-name") and "…" in short
+    lines = ui.wrap(r"C:\Users\Ben\AppData\Local\Temp\claude\outputs\tridesclous2\runs\x", 24)
+    assert all(len(ln) <= 24 for ln in lines)
+    assert all(ln.endswith("\\") for ln in lines[:-1])           # broken after a separator
+
+
+def test_classic_console_detection(monkeypatch):
+    monkeypatch.setattr(ui.sys, "platform", "win32")
+    monkeypatch.delenv("WT_SESSION", raising=False)
+    monkeypatch.delenv("TERM_PROGRAM", raising=False)
+    assert ui.legacy_console()
+    monkeypatch.setenv("WT_SESSION", "x")                         # Windows Terminal
+    assert not ui.legacy_console()
+    monkeypatch.delenv("WT_SESSION")
+    monkeypatch.setattr(ui.sys, "platform", "darwin")
+    assert not ui.legacy_console()
+
+
+async def test_classic_console_glyph_fallback(make_app):
+    """F7: conhost's default font has no ↵, no one-eighth-block divider and no small
+    eighth blocks; there the app draws Enter, a box-drawing divider and half/full
+    blocks only."""
+    ui.set_legacy_glyphs(True)
+    try:
+        app = make_app(present=True)
+        async with app.run_test(size=(110, 40)) as pilot:
+            await pilot.pause()
+            keys = _plain(app, "#keys")
+            assert "Enter" in keys and "↵" not in keys
+            assert "↵" not in _plain(app, "#home #card")
+            assert app.query_one("#pmap").styles.border_left[0] == "solid"
+            await pilot.press("4")
+            pane = app.query_one("#judge")
+            assert await _wait(pilot, lambda: bool(pane._ev))
+            assert app.query_one("#jcard").styles.border_left[0] == "solid"
+            card = app.query_one("#judge #card", Static).render().plain
+            assert not set("▁▂▃▅▆▇") & set(card)
+            assert set(spike_app.spark([1, 5, 9, 3])) <= set("▄█")
+    finally:
+        ui.set_legacy_glyphs(False)
+    assert ui.glyph("enter") == "↵" and ui.glyph("divider") == "vkey"
+
+
+def test_judge_card_says_the_rule_passed_but_too_few_spikes():
+    """F17: "passes the rule · too few spikes to judge" read as a contradiction."""
+    thin = {"verdict": True, "strong": False, "n_spikes": 14,
+            "verdict_word": "passes the rule · too few spikes to judge"}
+    words = spike_app._rule_words(thin)
+    assert words.startswith("passed, but 14 spikes are too few") and "isolation" in words
+    assert spike_app._rule_words({"verdict": True, "strong": True,
+                                  "verdict_word": "strong"}) == "strong"
+    assert spike_app._rule_words({"verdict": False, "strong": False,
+                                  "verdict_word": "sub-threshold"}) == "sub-threshold"
+
+
+async def test_judge_queue_header_says_the_real_order(make_app):
+    app = make_app(present=True)                  # nothing flagged
+    async with app.run_test(size=(110, 40)) as pilot:
+        await pilot.press("4")
+        await pilot.pause()
+        assert "strongest first" in _plain(app, "#qhead")
+        assert "flagged" not in _plain(app, "#qhead")
+
+
+async def test_sort_pane_at_80x24_keeps_values_in_their_column(make_app):
+    """F6: at 80x24 the right column wrapped values back to column 0 and the sorter
+    list cut its status words mid-word; F10: the GPU line comes from the controller."""
+    app = make_app(present=True)
+    app.c.probe_info = dict(app.c.probe_info,
+                            label="NeuroNexus A1x16-3mm-100-703 · 16 ch @ 100 µm")
+    async with app.run_test(size=(80, 24)) as pilot:
+        await pilot.press("3")
+        await pilot.pause()
+        nxt = app.query_one("#sort #snext", Static).render().plain
+        for ln in nxt.split("\n")[1:]:
+            if ln.strip() and not ln.startswith(("HOW MUCH", "A sort", "THE NEXT")):
+                assert ln.startswith("  "), ln               # never back at column 0
+        ol = app.query_one("#sorters", OptionList)
+        for i in range(ol.option_count):
+            row = str(ol.get_option_at_index(i).prompt)
+            assert "recommen" not in row or "recommended" in row
+            assert "get imag" not in row or "get image" in row
+        assert _plain(app, "#snote") == app.c.gpu_note()
+
+
+async def test_sort_pane_gpu_note_wraps_whole_words_and_is_not_a_failure(make_app):
+    """The longest sorters.gpu_note() variant carries an install command."""
+    app = make_app(present=True)
+    note = "This computer has an NVIDIA GPU. To add Kilosort4, run: uv sync --group dev --group gpu"
+    app.c.gpu_note = lambda: note
+    async with app.run_test(size=(80, 24)) as pilot:
+        await pilot.press("3")
+        await pilot.pause()
+        w = app.query_one("#snote", Static)
+        rendered = [ln.text.rstrip() for ln in w.render_lines(w.region.reset_offset)]
+        assert len([ln for ln in rendered if ln.strip()]) > 1          # it did wrap
+        assert " ".join(ln.strip() for ln in rendered if ln.strip()) == note   # at spaces
+        style = str(app.query_one("#snote", Static).render().spans[0].style
+                    if app.query_one("#snote", Static).render().spans else
+                    app.query_one("#snote", Static).render().style)
+        assert spike_app.RED not in style and spike_app.MUTED in style
+
+
+async def test_sort_pane_without_a_gpu_note_says_nothing(make_app):
+    app = make_app(present=True)
+    app.c.gpu_note = None                         # a controller without the method
+    async with app.run_test(size=(110, 40)) as pilot:
+        await pilot.press("3")
+        await pilot.pause()
+        assert _plain(app, "#snote") == ""
+        assert "couldn't draw" not in _plain(app, "#status")
+
+
+def test_data_pane_names_this_computers_file_manager():
+    hint = next(h for k, _a, _t, h, _n in spike_app.DataPane.ROWS if k == "o")
+    assert hint == f"in {ui.file_manager()}" and "Finder / Explorer" not in hint
+    assert ui.file_manager_for("win32") == "Explorer"
+    assert ui.file_manager_for("darwin") == "Finder"
+    assert ui.file_manager_for("linux") == "the file manager"
+
+
+def test_reproduce_table_puts_the_canary_first_with_every_column():
+    data = {"report": {
+        "verdict": "REGENERATED", "recorded_run": "a", "regenerated_run": "b", "failed": [],
+        "determinism": {"class": "measured-stochastic",
+                        "note": "14, 16 and 18 units across three identical full-pipeline runs"},
+        "criteria": [
+            {"name": "SNR median", "recorded": "5.14", "regenerated": "5.30",
+             "tolerance": "±25% relative", "verdict": "WITHIN TOLERANCE", "note": "Δ 3.1%"},
+            {"name": "noise floor (µV)", "recorded": "4.086", "regenerated": "4.071",
+             "tolerance": "±0.3 µV absolute", "verdict": "WITHIN TOLERANCE",
+             "note": "Δ 0.015 µV"},
+            {"name": "recording", "recorded": "PFCM7_d0ephys_Block2 @ 30000 Hz",
+             "regenerated": "PFCM7_d0ephys_Block2 @ 30000 Hz", "tolerance": "exact",
+             "verdict": "MATCH", "note": ""}]}}
+    for width in (60, 84, 120):
+        t = spike_app.reproduce_table(data, width).plain
+        lines = t.split("\n")
+        assert all(len(ln.rstrip()) <= width for ln in lines), width
+        head = next(i for i, ln in enumerate(lines) if ln.startswith("criterion"))
+        for col in ("recorded", "regenerated", "tolerance", "verdict"):
+            assert col in lines[head]
+        assert lines[head + 1].startswith("noise")                # the canary row first
+        assert "VERDICT  REGENERATED" in t
+        assert "full-pipeline runs" in " ".join(ln.strip() for ln in lines)
+        words = set(" ".join(lines).split())
+        assert "ru" not in words                                    # nothing cut mid-word
+
+
+async def test_sort_result_card_keeps_its_keys_on_screen_with_a_long_path(make_app):
+    """F4: at 110x36 a long absolute save path wrapped mid-word over five lines and
+    pushed the close / report / GUI line out of view."""
+    class _NoRun(menu_app.SortProgressScreen):
+        async def _run(self):
+            pass
+
+    long_out = ui.REPO_ROOT / "outputs" / "tridesclous2" / "runs" / "20260928-004226-03f42a"
+    app = make_app(present=True)
+    async with app.run_test(size=(110, 36)) as pilot:
+        screen = _NoRun(["python", "x", "--sorter", "tridesclous2", "--duration", "30"],
+                        app._accent)
+        await app.push_screen(screen)
+        await pilot.pause()
+        for ev in [{"t": "plan", "n": 5, "phases": [{"i": i, "title": f"Phase {i}"}
+                                                    for i in range(1, 6)]},
+                   {"t": "summary", "card": [f"metric {i}: {i}.0" for i in range(6)],
+                    "summary": {"n_units": 14}},
+                   {"t": "result", "units": 14, "good": 5, "noise_floor_uV": 4.09,
+                    "rule": "SNR ≥ 4 · ISI ratio ≤ 0.5 · amp cutoff ≤ 0.1 · presence ≥ 0.9",
+                    "out": str(long_out), "effective_seconds": 30.0,
+                    "total_seconds": 132.0, "elapsed": 43.0},
+                   {"t": "done", "ok": True, "units": 14, "out": str(long_out)}]:
+            screen.handle_event(ev)
+        await pilot.pause()
+        body = screen.query_one("#sortbody", Static).render().plain
+        assert "saved → outputs/tridesclous2/runs/20260928-004226-03f42a" in body
+        assert str(ui.REPO_ROOT) not in body
+        foot = screen.query_one("#sortfoot", Static)
+        assert "r build the report" in foot.render().plain
+        dialog = screen.query_one("#sortdialog")
+        assert foot.region.height > 0
+        assert foot.region.y + foot.region.height <= dialog.region.y + dialog.region.height
+        assert dialog.region.y + dialog.region.height <= 36
+        assert "0:43" in screen.query_one("#sorttitle", Static).render().plain
+
+
+async def test_long_sub_phase_label_never_pushes_the_percentage_onto_its_own_line(make_app):
+    """F12: the progress bar's percentage wrapped when the sub-phase text was long."""
+    class _NoRun(menu_app.SortProgressScreen):
+        async def _run(self):
+            pass
+
+    app = make_app(present=True)
+    async with app.run_test(size=(110, 36)) as pilot:
+        screen = _NoRun(["python", "x", "--sorter", "tridesclous2"], app._accent)
+        await app.push_screen(screen)
+        await pilot.pause()
+        screen.handle_event({"t": "phase", "i": 3, "n": 5, "title": "Sort"})
+        screen.handle_event({"t": "bar", "desc": "split_clusters with local_feature_clustering "
+                             "and a very long tail of words", "frac": 0.12, "n": 3,
+                             "total": 25})
+        await pilot.pause()
+        body = screen.query_one("#sortbody", Static).render().plain
+        bar_line = next(ln for ln in body.split("\n") if "░" in ln)
+        assert bar_line.rstrip().endswith("12%") and "…" in bar_line
+        assert len(bar_line) <= screen._body_width()
+
+
+async def test_probe_editor_prints_its_keys_and_readable_labels(make_app):
+    """F14: the editor printed no key line (save / cancel) and raw field names."""
+    from textual.widgets import Label
+
+    app = make_app(present=True)
+    async with app.run_test(size=(100, 34)) as pilot:
+        seed = {"name": "my-linear", "label": "My linear probe", "kind": "linear",
+                "params": {}, "builtin": False, "note": ""}
+        await app.push_screen(menu_app.ProbeEditorScreen(seed, app._accent))
+        await pilot.pause()
+        foot = app.screen.query_one("#pefoot", Static)
+        assert "save" in foot.render().plain and "cancel" in foot.render().plain
+        assert foot.region.height > 0
+        labels = [str(w.render()) for w in app.screen.query(Label)]
+        assert "pitch (µm)" in labels and "contacts" in labels
+        assert not any("_um" in x or x == "n" for x in labels)
