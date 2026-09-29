@@ -66,3 +66,6 @@ WORKBENCH_DIRECTIONS.md
 
 # pytest-textual-snapshot failure report (regenerated on any snapshot mismatch)
 /snapshot_report.html
+
+# Claude Code agent worktrees (local, per session)
+.claude/worktrees/

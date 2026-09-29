@@ -456,6 +456,30 @@ def test_action_gui_bare_errors_honestly_when_nothing_saved(monkeypatch, tmp_pat
     assert M.action_gui(args) is False        # honest refusal, no TypeError
 
 
+def test_gui_opens_on_the_unit_the_view_passes(monkeypatch, tmp_path):
+    # F15: `i` on 4 Judge opened the GUI on unit 0. The controller now takes the
+    # highlighted unit and the re-invoked launcher gets it as --unit.
+    import SpikeInterface_Menu as M
+    ctrl = _controller(monkeypatch, tmp_path)
+    cmds = []
+    monkeypatch.setattr(M.subprocess, "run",
+                        lambda cmd, *a, **k: cmds.append(cmd) or type("R", (), {"returncode": 0})())
+    ctrl.run("gui", None, unit="9")
+    assert cmds[-1][cmds[-1].index("--unit") + 1] == "9"
+    ctrl.run("traces", None, unit="9")          # only the GUI takes a unit
+    ctrl.run("gui", None)                       # no unit: sigui's own default
+    assert "--unit" not in cmds[-2] and "--unit" not in cmds[-1]
+
+
+def test_gpu_note_is_empty_until_sorters_owns_one(monkeypatch, tmp_path):
+    import SpikeInterface_Menu as M
+    ctrl = _controller(monkeypatch, tmp_path)
+    monkeypatch.delattr(M.sorter_registry, "gpu_note", raising=False)
+    assert ctrl.gpu_note() == ""
+    monkeypatch.setattr(M.sorter_registry, "gpu_note", lambda: "GPU line", raising=False)
+    assert ctrl.gpu_note() == "GPU line"
+
+
 def test_gui_explain_carries_geometry_caveat_on_placeholder(monkeypatch, tmp_path):
     _mock_registry(monkeypatch)
     c = _controller(monkeypatch, tmp_path)

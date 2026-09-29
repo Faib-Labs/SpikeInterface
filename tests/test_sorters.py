@@ -18,8 +18,10 @@ import sorters  # noqa: E402
 
 @pytest.fixture
 def fake_env(monkeypatch):
-    """Default fake: tridesclous2 + spykingcircus2 installed, Docker on."""
+    """Default fake: tridesclous2 + spykingcircus2 installed, Docker on, no GPU."""
     monkeypatch.setattr(sorters, "installed", lambda: ["spykingcircus2", "tridesclous2"])
+    monkeypatch.setattr(sorters, "has_nvidia_gpu", lambda *a, **k: False)
+    monkeypatch.setattr(sorters, "cuda_ready", lambda *a, **k: False)
     monkeypatch.setattr(sorters, "available", lambda: sorted(
         ["tridesclous2", "spykingcircus2", "mountainsort5", "herdingspikes",
          "kilosort4", "combinato"]))
@@ -323,6 +325,7 @@ def test_description_known_and_fallback():
 def test_group_of_membership_precedence(monkeypatch):
     inst = {"tridesclous2", "kilosort4"}   # note: kilosort4 installed -> READY, not GPU
     monkeypatch.setattr(sorters, "installed", lambda: sorted(inst))
+    monkeypatch.setattr(sorters, "cuda_ready", lambda *a, **k: True)   # the GPU box
     g = lambda n: sorters.group_of(n, installed_set=inst)
     assert g("tridesclous2") == "ready"      # installed
     assert g("kilosort4") == "ready"         # installed beats GPU membership (Windows+GPU target)
@@ -773,3 +776,119 @@ def test_pull_docker_image_honours_should_cancel(monkeypatch):
     ok = sorters.pull_docker_image("img:latest", should_cancel=should_cancel)
     assert ok is False
     assert calls["n"] >= 3            # the loop actually polled the hook
+
+
+# --- GPU detection and the kilosort4 offer (detection always mocked) -----------
+
+def _gpu_env(monkeypatch, *, gpu: bool, cuda: bool, ks4: bool):
+    inst = ["spykingcircus2", "tridesclous2"] + (["kilosort4"] if ks4 else [])
+    monkeypatch.setattr(sorters, "installed", lambda *a, **k: sorted(inst))
+    monkeypatch.setattr(sorters, "has_nvidia_gpu", lambda *a, **k: gpu)
+    monkeypatch.setattr(sorters, "cuda_ready", lambda *a, **k: gpu and cuda)
+    monkeypatch.setattr(sorters, "docker_available", lambda *a, **k: False)
+
+
+def test_gpu_box_with_kilosort4_offers_it_natively(monkeypatch):
+    _gpu_env(monkeypatch, gpu=True, cuda=True, ks4=True)
+    assert sorters.status("kilosort4") == "local"
+    assert sorters.group_of("kilosort4") == "ready"
+    assert "kilosort4" in sorters.runnable(use_docker=False)
+    # installed wins: Docker on never containerises it
+    assert sorters.uses_docker("kilosort4", use_docker=True) is False
+    assert sorters.gpu_note() == "Kilosort4 runs on this computer's NVIDIA GPU."
+
+
+def test_gpu_box_without_kilosort4_names_the_install_command(monkeypatch):
+    _gpu_env(monkeypatch, gpu=True, cuda=False, ks4=False)
+    assert sorters.status("kilosort4") == "gpu"
+    assert sorters.group_of("kilosort4") == "gpu"
+    assert "kilosort4" not in sorters.runnable(use_docker=True)
+    assert sorters.gpu_note() == (
+        "This computer has an NVIDIA GPU. To add Kilosort4, run: "
+        "uv sync --group dev --group gpu")
+    assert sorters.GPU_INSTALL_CMD in sorters.gpu_reason("kilosort4")
+
+
+def test_gpu_box_with_cpu_only_torch_is_not_offered(monkeypatch):
+    _gpu_env(monkeypatch, gpu=True, cuda=False, ks4=True)
+    assert sorters.status("kilosort4") == "gpu"
+    assert sorters.group_of("kilosort4") == "gpu"
+    assert "kilosort4" not in sorters.runnable(use_docker=False)
+    assert sorters.gpu_note().startswith("Kilosort4 is installed but PyTorch cannot use")
+    assert "PyTorch cannot use" in sorters.gpu_reason("kilosort4")
+
+
+@pytest.mark.parametrize("ks4", [False, True])
+def test_no_gpu_never_offers_kilosort4(monkeypatch, ks4):
+    # even with the gpu group installed (e.g. on a Mac) there is nothing to run on
+    _gpu_env(monkeypatch, gpu=False, cuda=False, ks4=ks4)
+    assert sorters.status("kilosort4") == "gpu"
+    assert sorters.group_of("kilosort4") == "gpu"
+    assert "kilosort4" not in sorters.runnable(use_docker=True)
+    assert sorters.gpu_note() == (
+        "Kilosort4 and other GPU sorters need an NVIDIA GPU (Windows or Linux).")
+    assert "none found" in sorters.gpu_reason("kilosort4")
+
+
+def test_only_kilosort4_is_enabled_even_on_a_gpu_box(monkeypatch):
+    _gpu_env(monkeypatch, gpu=True, cuda=True, ks4=True)
+    for name in ("kilosort", "kilosort2", "kilosort2_5", "kilosort3", "pykilosort", "yass"):
+        assert sorters.status(name) == "gpu"
+        assert sorters.group_of(name) == "gpu"
+        assert "not offered" in sorters.gpu_reason(name)
+        assert "not offered" in sorters.description(name).lower()
+
+
+def test_has_nvidia_gpu_reads_nvidia_smi_and_caches(monkeypatch):
+    monkeypatch.setattr(sorters, "_gpu_cache", {})
+    monkeypatch.setattr(sorters.shutil, "which", lambda cmd: "/x/nvidia-smi")
+    calls = {"n": 0}
+
+    def fake_run(cmd, **kw):
+        calls["n"] += 1
+        r = _Ret(0)
+        r.stdout = "GPU 0: NVIDIA GeForce RTX 3070 Ti (UUID: GPU-x)\n"
+        return r
+    monkeypatch.setattr(sorters.subprocess, "run", fake_run)
+    assert sorters.has_nvidia_gpu() is True
+    assert sorters.has_nvidia_gpu() is True
+    assert calls["n"] == 1                       # cached
+    monkeypatch.setattr(sorters.shutil, "which", lambda cmd: None)
+    assert sorters.has_nvidia_gpu(refresh=True) is False   # no nvidia-smi (a Mac)
+
+
+def test_cuda_ready_skips_torch_without_a_gpu(monkeypatch):
+    monkeypatch.setattr(sorters, "_gpu_cache", {})
+    monkeypatch.setattr(sorters, "has_nvidia_gpu", lambda *a, **k: False)
+    import importlib.util as iu
+
+    def _no_find(name, *a, **k):
+        raise AssertionError("torch must not be probed without an NVIDIA GPU")
+    monkeypatch.setattr(iu, "find_spec", _no_find)
+    assert sorters.cuda_ready() is False
+
+
+def test_kilosort4_repo_defaults_ride_under_overrides(monkeypatch):
+    calls = {}
+
+    class FakeSS:
+        def run_sorter(self, name, recording, **kw):
+            calls["kw"] = kw
+            return "SORTING"
+
+        def get_default_sorter_params(self, name):
+            return {"nblocks": 1, "do_CAR": True, "Th_universal": 9}
+
+    import types
+    fake_ss = FakeSS()
+    monkeypatch.setitem(sys.modules, "spikeinterface", types.SimpleNamespace(sorters=fake_ss))
+    monkeypatch.setitem(sys.modules, "spikeinterface.sorters", fake_ss)
+    monkeypatch.setattr(sorters, "installed", lambda *a, **k: ["kilosort4"])
+    # default_params reports the workspace defaults, so run_info records them
+    assert sorters.default_params("kilosort4") == {
+        "nblocks": 0, "do_CAR": False, "Th_universal": 9}
+    sorters.run("kilosort4", "REC", "/tmp/out", params={"Th_universal": 8})
+    assert calls["kw"]["nblocks"] == 0 and calls["kw"]["do_CAR"] is False
+    assert calls["kw"]["Th_universal"] == 8
+    sorters.run("kilosort4", "REC", "/tmp/out", params={"nblocks": 2})
+    assert calls["kw"]["nblocks"] == 2           # an explicit override wins

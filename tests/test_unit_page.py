@@ -60,6 +60,9 @@ def test_every_unit_gets_a_card_with_all_six_plots(monkeypatch, analyzers):
         assert f'id="unit-{u}"' in text and f'href="#unit-{u}"' in text
         assert len(figs[u]) == 6           # spikes, ACG, ISI, amplitude, features, CCG
     assert "Plotly.newPlot" in text and "IntersectionObserver" in text
+    # A note panel has no data-fig; drawing must skip it or every later plot
+    # of that card stays blank (found rendering a low-count unit, F13).
+    assert '.querySelectorAll(".plot[data-fig]")' in text
 
 
 def test_waveforms_are_the_analyzer_microvolts_never_scaled_twice(monkeypatch, analyzers):
@@ -84,3 +87,21 @@ def test_open_at_keeps_the_unit_through_a_redirect(tmp_path):
     page.write_text("x")
     redirect = unit_page.open_at(page, 16)
     assert 'url=units.html#unit-16' in redirect.read_text()
+
+
+def test_a_low_count_unit_gets_notes_not_empty_axes():
+    # F13: a unit with a handful of spikes has no pairs inside the correlogram
+    # window, and Plotly drew that as a blank plot with a meaningless -1..1 axis.
+    t = [-1.0, 0.0, 1.0]
+    d = {"unit": "7", "notes": [],
+         "acg": {"t_ms": t, "n": [0, 0, 0]},
+         "ccg": {"with": "3", "t_ms": t, "n": [0, 0, 0]},
+         "isi": {"t_ms": [0.25, 0.75], "n": [0, 0], "refractory_ms": 1.5,
+                 "inside": 0, "n_spikes": 4}}
+    colors = {"ink": "#000", "accent": "#00f", "other": "#f00", "warn": "#fa0"}
+    figs = unit_page.figures(d, colors)
+    assert len(figs) == 3 and all(isinstance(f, str) for _t, f in figs)
+    assert figs[0][1] == "too few spikes for a correlogram (4 spikes)"
+    assert "too few spikes" in figs[1][1] and "too few spikes" in figs[2][1]
+    d["acg"]["n"] = [1, 0, 1]      # one pair is a plot again
+    assert not isinstance(unit_page.figures(d, colors)[0][1], str)
