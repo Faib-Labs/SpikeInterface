@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 import shutil
 import sys
+from pathlib import Path
 
 # Selectable accent themes for the UI chrome (headers, tabs, pointer, rules).
 # The blue+gold shield is fixed and not affected. Picked via the menu's Theme
@@ -327,6 +328,153 @@ def set_accent(color: str) -> None:
     """Set the UI accent colour (any rich/prompt_toolkit colour, e.g. a hex)."""
     global ACCENT
     ACCENT = color
+
+
+# --------------------------------------------------------------------------- #
+# Fitting text to a width: one way to cut, used by every surface
+# --------------------------------------------------------------------------- #
+ELLIPSIS = "…"
+REPO_ROOT = Path(__file__).resolve().parent.parent
+_TRAILING = " ·,;:-(–"
+
+
+def ellipsis_cut(text: str, width: int) -> "int | None":
+    """Where to cut ``text`` so that it plus ``…`` fits ``width`` (None: it fits).
+
+    The cut lands on a word boundary - before a space, or just after a path
+    separator or hyphen - as long as that keeps at least half the room; only a
+    single long token (an id, a hash) is cut inside. Dangling separators (" ·",
+    ",", " -") go with the cut, so the ellipsis never follows punctuation.
+    """
+    if len(text) <= width:
+        return None
+    room = max(0, width - 1)
+    cut = room
+    for i in range(room, 0, -1):
+        if text[i] == " " or text[i - 1] in "/\\-":
+            cut = i
+            break
+    if cut < room // 2:
+        cut = room
+    while cut > 0 and text[cut - 1] in _TRAILING:
+        cut -= 1
+    return cut
+
+
+def ellipsize(text: str, width: int) -> str:
+    """``text`` fitted to ``width``: whole, or cut at a word boundary + ``…``."""
+    text = str(text)
+    if width <= 0:
+        return ""
+    cut = ellipsis_cut(text, width)
+    return text if cut is None else text[:cut] + ELLIPSIS
+
+
+def wrap(text: str, width: int) -> "list[str]":
+    """``text`` as lines of at most ``width``, broken between words; a token longer
+    than a line (a path) breaks just after a path separator, never mid-name
+    unless it has none."""
+    import textwrap
+
+    width = max(1, width)
+    out = []
+    for para in str(text).split("\n"):
+        lines = textwrap.wrap(para, width, break_long_words=False,
+                              break_on_hyphens=False) or [""]
+        for ln in lines:
+            while len(ln) > width:
+                cut = max(ln.rfind("/", 0, width), ln.rfind("\\", 0, width)) + 1
+                if cut <= 0:
+                    cut = width
+                out.append(ln[:cut])
+                ln = ln[cut:]
+            out.append(ln)
+    return out
+
+
+def display_path(path, width: "int | None" = None) -> str:
+    """A path as a person wants to read it: relative to this project when it is
+    inside it (``outputs/tridesclous2/runs/…``), else from the home folder
+    (``~``), else as given. With ``width``, a path still too long keeps its
+    start and its last parts: ``C:\\…\\runs\\20260928-004226-03f42a``."""
+    import os
+
+    s = str(path)
+    p = Path(s)
+    if p.is_absolute():
+        for base, prefix in ((REPO_ROOT, None), (Path.home(), "~")):
+            try:
+                rel = Path(os.path.normcase(s)).relative_to(os.path.normcase(str(base)))
+            except ValueError:
+                continue
+            tail = p.parts[len(p.parts) - len(rel.parts):] if rel.parts else ()
+            if prefix is None:
+                s = "/".join(tail) or "."
+            else:
+                s = str(Path(prefix, *tail))
+            break
+    if width is None or len(s) <= width:
+        return s
+    sep = "\\" if "\\" in s else "/"
+    parts = [x for x in re.split(r"[\\/]", s) if x]
+    if len(parts) < 3:
+        return ellipsize(s, width)
+    head = ("/" if s.startswith("/") else "") + parts[0]
+    for k in range(len(parts) - 2, 0, -1):          # keep the last k parts
+        cand = sep.join([head, ELLIPSIS, *parts[-k:]])
+        if len(cand) <= width:
+            return cand
+    return ellipsize(ELLIPSIS + sep + parts[-1], width)
+
+
+def file_manager() -> str:
+    """What this computer calls the app that shows folders."""
+    return {"win32": "Explorer", "darwin": "Finder"}.get(sys.platform, "the file manager")
+
+
+# --------------------------------------------------------------------------- #
+# Glyphs: the classic Windows console's default font lacks a few
+# --------------------------------------------------------------------------- #
+# (modern terminal, classic Windows console). The classic console host (conhost)
+# draws ↵, the one-eighth-block pane divider (Textual's "vkey" border) and the
+# small eighth blocks of a sparkline as boxes; box drawing, █ ▀ ▄ ░, ✓ · ● and
+# ↑↓ are fine there (docs/audits/WINDOWS_AUDIT_2026-09-28.md, F7).
+_GLYPHS = {
+    "enter": ("↵", "Enter"),
+    "spark": ("▁▂▃▄▅▆▇█", "▄▄▄▄████"),
+    "divider": ("vkey", "solid"),         # a Textual border type, for pane dividers
+}
+
+
+def legacy_console() -> bool:
+    """True in the classic Windows console: Windows, and neither Windows Terminal
+    (which sets WT_SESSION) nor another terminal program (TERM_PROGRAM: VS Code,
+    mintty) hosts us."""
+    import os
+
+    return (sys.platform == "win32" and not os.environ.get("WT_SESSION")
+            and not os.environ.get("TERM_PROGRAM"))
+
+
+_legacy_glyphs = legacy_console()
+
+
+def set_legacy_glyphs(on: bool) -> None:
+    """Force the classic-console glyphs on or off (tests, and anyone who knows
+    better than the detection)."""
+    global _legacy_glyphs
+    _legacy_glyphs = bool(on)
+
+
+def legacy_glyphs() -> bool:
+    return _legacy_glyphs
+
+
+def glyph(name: str) -> str:
+    """The glyph for ``name`` in this terminal (see ``_GLYPHS``)."""
+    return _GLYPHS[name][1 if _legacy_glyphs else 0]
+
+
 # PASS/SKIP/FAIL -> (rich style, glyph) for the pipeline status table.
 _BADGE = {"PASS": ("bold green", "✓"), "SKIP": ("dim", "–"), "FAIL": ("bold red", "✗")}
 # Same, as prompt_toolkit style-class names (used by the full-screen dashboard).
