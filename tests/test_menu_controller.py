@@ -262,11 +262,20 @@ def test_sort_command_builds_argv(monkeypatch, tmp_path):
     c.use_docker = False
     c.args = type("A", (), {"data_dir": None})()
     c.get_overrides = lambda name: {}
+    c.cfg = {"sort_settings": {"freq_min": 250.0, "bad_channels": "3,7",
+                               "quick_seconds": 45}}
     argv = c.sort_command(span="quick")
     assert "run_sorting.py" in " ".join(argv)
     assert "--progress" in argv and "json" in argv
     assert "--sorter" in argv and "tridesclous2" in argv
-    assert "--duration" in argv  # quick → duration set
+    assert argv[argv.index("--duration") + 1] == "45"      # the saved quick-test length
+    # Every saved signal setting reaches the sort, explicitly (so run_info's argv
+    # states what ran): the changed ones AND the defaults.
+    assert argv[argv.index("--freq-min") + 1] == "250"
+    assert argv[argv.index("--freq-max") + 1] == "6000"
+    assert argv[argv.index("--bad-channels") + 1] == "3,7"
+    assert argv[argv.index("--bad-channel-method") + 1] == "mad"
+    assert "--no-bad-channel-detection" not in argv and "--keep-analog" not in argv
 
 
 def test_active_probe_defaults_to_nnx_a1x16(monkeypatch, tmp_path):
@@ -315,7 +324,7 @@ def test_catalog_has_fit_and_reranks_for_dense_probe(monkeypatch, tmp_path):
 
 
 def test_geometry_caveat_conditional(monkeypatch, tmp_path):
-    c = _controller(monkeypatch, tmp_path, use_docker=False, cfg={})
+    _controller(monkeypatch, tmp_path, use_docker=False, cfg={})
     assert M._geometry_note("independent").startswith("Placeholder")
     real = M._geometry_note("linear-16-50um")
     assert "Placeholder" not in real and "linear-16-50um" in real
@@ -490,7 +499,9 @@ def test_report_command_argv(monkeypatch, tmp_path):
     argv = c.report_command()
     assert argv[1].endswith("report.py")
     assert "--sorter" not in argv
-    assert ("--probe" in argv and c.active_probe in argv)   # geometry truth (F1)
+    # Geometry truth: the menu's CURRENT probe is not forced on the report - the
+    # report states the probe the sort itself recorded (run_info probe_id).
+    assert "--probe" not in argv
     assert "--progress" in argv and "json" in argv
     assert "--data-dir" in argv           # the controller was built with one
     # …and with a saved analyzer, the active sorter IS passed.
@@ -634,6 +645,21 @@ def test_label_unit_writes_a_tui_verdict_that_survives_a_relaunch(monkeypatch, t
     assert next(u for u in st["units"] if u["unit"] == 1)["label_method"] == "tui"
 
 
+def test_label_unit_accepts_the_string_id_4_judge_sends(monkeypatch, tmp_path):
+    # 4 Judge's queue is an OptionList, whose option ids are always strings, so the
+    # view sends "1" for int unit 1. Found on the Windows audit (2026-09-28): every
+    # `g`/`m`/`n`/`u` on a real sort failed with "unit '1' is not in this sort".
+    import curation
+
+    c, paths = _triage_controller(monkeypatch, tmp_path)
+    ok, msg = c.label_unit("1", "good")
+    assert ok, msg
+    record = json.loads(paths["record"].read_text(encoding="utf-8"))
+    assert curation.label_of(record, 1) == "good"
+    assert record["curation"]["manual_labels"][0]["unit_id"] == 1   # the sort's own id
+    assert not c.label_unit("99", "good")[0]                        # still refuses a stranger
+
+
 def test_triage_refuses_a_record_written_against_another_sort(monkeypatch, tmp_path):
     """Unit ids are not stable across re-sorts: a record for a different run is
     refused, its labels are NOT shown against these units, and nothing is written."""
@@ -673,46 +699,6 @@ def test_triage_with_no_saved_sort_names_the_next_step(monkeypatch, tmp_path):
 
 
 # --- F2: the printed key IS the bound key ---------------------------------- #
-def test_every_row_key_is_bound_to_that_row():
-    """The dashboard's promise is that the key printed on a row runs that row.
-
-    The row's key lives in the controller's action table and the binding lives in
-    the view's BINDINGS - two lists that must agree, or the screen lies. This
-    pins them together (and the workflow-key set against the stage bins).
-    """
-    import menu_app
-
-    bindings = {b.key: b.action for b in menu_app.SpikeMenuApp.BINDINGS}
-    keyname = {"?": "question_mark"}
-    for key, _title, _hint, _needs, stage, hotkey in M._ACTIONS:
-        if stage == "chrome" and key in ("help", "quit"):
-            continue                       # handled by their own app-level actions
-        bkey = keyname.get(hotkey, hotkey)
-        assert bkey in bindings, f"{key} prints {hotkey!r} but nothing is bound to it"
-        assert f"'{key}'" in bindings[bkey], (
-            f"{hotkey!r} runs {bindings[bkey]!r}, not {key!r}")
-    # `f` is the second door on the Data files row; it must stay bound too.
-    assert bindings.get("f") == "choose_folder"
-    # The historical number keys keep their meanings - docs/WORKFLOW.md, the help
-    # and every in-app hint name them, so a remap is a silent lie everywhere.
-    numbers = {hk: k for k, _t, _h, _n, _s, hk in M._ACTIONS if hk.isdigit()}
-    assert numbers == {"1": "explore", "2": "sort", "3": "report",
-                       "4": "gui", "5": "compare", "6": "traces"}
-
-
-def test_actions_bin_into_the_three_workflow_stages():
-    stages = {}
-    for key, _t, _h, _n, stage, _hk in M._ACTIONS:
-        stages.setdefault(stage, []).append(key)
-    assert stages["data"] == ["data", "probe", "explore", "traces", "verify"]
-    assert stages["sort"] == ["picker", "params", "sort", "triage", "phy"]
-    assert stages["share"] == ["report", "gui", "compare", "reopen"]
-    assert stages["chrome"] == ["manage", "theme", "help", "quit"]
-    # Every hotkey is unique - two rows claiming one key is a lie on one of them.
-    hotkeys = [hk for _k, _t, _h, _n, _s, hk in M._ACTIONS]
-    assert len(hotkeys) == len(set(hotkeys))
-
-
 def test_dashboard_rollup_fires_the_advisory_from_the_summary_file_alone(monkeypatch, tmp_path):
     """Review F1: the dashboard refresh reads only summary.json + the metrics
     csv (no SpikeInterface, no Sorting), so the advisory must fire from the
@@ -747,3 +733,72 @@ def test_dashboard_rollup_fires_the_advisory_from_the_summary_file_alone(monkeyp
     old = M._rollup_for(paths["out"])
     assert old["n_split_candidates"] == 0 and old["split_chip"] == ""
     assert all(u["n_spikes"] is None for u in old["units"])
+
+
+# --- Spike 2.0: the controller's new seams ---------------------------------- #
+def test_command_table_runs_each_task_on_the_active_sorter(monkeypatch, tmp_path):
+    _mock_registry(monkeypatch)
+    c = _controller(monkeypatch, tmp_path)
+    for key, script, verb in (("apply", "curation.py", "apply"),
+                              ("phy", "curation.py", "export-phy"),
+                              ("import_phy", "curation.py", "import-phy"),
+                              ("explore", "explore_data.py", None),
+                              ("verify", "verify_install.py", None),
+                              ("sweep", "sweep_page.py", None),
+                              ("units", "unit_page.py", "--sorter")):
+        cmd = c.command(key)
+        argv = [str(a) for a in cmd["argv"]]
+        assert argv[1].endswith(script), key
+        if verb:
+            assert verb in argv and c.active_sorter in argv, key
+        assert cmd["log"].parent.name == "logs" and cmd["title"]
+
+
+def test_reproduce_without_a_run_refuses_instead_of_crashing(monkeypatch, tmp_path):
+    import pytest
+
+    _mock_registry(monkeypatch)
+    c = _controller(monkeypatch, tmp_path)
+    c.journey = {"run": None}
+    with pytest.raises(LookupError, match="no saved"):
+        c.command("reproduce")
+    c.journey = {"run": {"id": "20260101-000000-aaaaaa"}}
+    cmd = c.command("reproduce")
+    assert "--json-report" in cmd["argv"] and str(cmd["report"]).endswith(".json")
+    assert "20260101-000000-aaaaaa" in cmd["argv"]
+
+
+def test_settings_edits_persist_and_the_data_folder_repoints(monkeypatch, tmp_path):
+    import SpikeInterface_Menu as M
+
+    _mock_registry(monkeypatch)
+    saved = []
+    monkeypatch.setattr(M, "_save_config", lambda cfg: saved.append(dict(cfg)))
+    c = M.MenuController(__import__("argparse").Namespace(
+        data_dir=str(tmp_path), sorter=None, duration=None, docker=False,
+        params_file=None, gui_mode="auto"), {})
+    ok, msg = c.set_setting("freq_max", "5000")
+    assert ok and c.cfg["sort_settings"]["freq_max"] == 5000.0 and saved
+    assert c.set_setting("freq_max", "100")[0] is False            # below the low edge
+    elsewhere = tmp_path / "rec"
+    elsewhere.mkdir()
+    ok, msg = c.set_setting("data_dir", str(elsewhere))
+    assert ok and c.args.data_dir == str(elsewhere) and "no recording" in msg
+    assert c.reset_setting("freq_max")[0] and "freq_max" not in c.cfg["sort_settings"]
+
+
+def test_export_recipe_writes_the_run_config(monkeypatch, tmp_path):
+    import journey
+
+    _mock_registry(monkeypatch)
+    c = _controller(monkeypatch, tmp_path)
+    c.journey = {"run": {"id": "20260101-000000-aaaaaa"}}
+    monkeypatch.setattr(journey, "recipe", lambda s, r: {"config": {"sorter": s, "from_run": r},
+                                                          "rows": []})
+    target = tmp_path / "outputs" / "recipes" / "x.json"
+    monkeypatch.setattr(journey, "recipe_path", lambda s, r: target)
+    monkeypatch.setattr(M.bio, "REPO_ROOT", tmp_path)
+    ok, msg = c.export_recipe()
+    assert ok and json.loads(target.read_text())["from_run"] == "20260101-000000-aaaaaa"
+    monkeypatch.setattr(journey, "recipe", lambda s, r: {"config": None, "rows": []})
+    assert c.export_recipe()[0] is False

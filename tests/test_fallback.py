@@ -66,12 +66,13 @@ def test_fallback_action_hint_falls_back_for_unknown_key():
     assert hint == "exit the menu"
 
 
-def test_fallback_sort_hint_warns_when_saved_sort_exists():
-    # With a saved sort for the active sorter, the typed `sort` hint carries the
-    # destructive re-run caveat so the user is warned before overwriting.
+def test_fallback_sort_hint_says_the_saved_sort_is_kept():
+    # Runs never overwrite each other (W2): the typed `sort` hint says a re-run is a
+    # new run and the saved one stays - it must not claim a replacement.
     active = {"name": "tridesclous2", "present": True, "units": 13}
     hint = M._fallback_action_hint("sort", "sort the active sorter", active_info=active)
-    assert "replaces" in hint and "tridesclous2" in hint and "13u" in hint
+    assert "new run" in hint and "kept" in hint and "13u" in hint
+    assert "replaces" not in hint
 
 
 def test_fallback_sort_hint_no_caveat_without_saved_sort():
@@ -108,3 +109,17 @@ def test_help_has_probe_topic():
     import ui
     keys = [k for k, _t, _b in ui.HELP_TOPICS]
     assert "probe" in keys
+
+
+def test_stdin_is_terminal_is_false_for_a_devnull_stdin():
+    # On Windows `sys.stdin.isatty()` is True for NUL (a character device), so every
+    # "not a terminal" gate opened browsers from app children and CI runs (Windows
+    # audit 2026-09-28). The helper must say False for stdin=DEVNULL on every OS.
+    import subprocess
+
+    probe = ("import sys; sys.path.insert(0, 'scripts'); import ui; "
+             "print(ui.stdin_is_terminal())")
+    r = subprocess.run([sys.executable, "-c", probe], stdin=subprocess.DEVNULL,
+                       capture_output=True, text=True, cwd=ROOT, timeout=60)
+    assert r.returncode == 0, r.stderr[-800:]
+    assert r.stdout.strip() == "False"
