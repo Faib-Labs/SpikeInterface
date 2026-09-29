@@ -68,9 +68,17 @@ says so; in that fallback per-unit results are still valid but cross-channel
 spatial info is not physical. An EXPLICIT --probe that does not fit is an error,
 never a silent fallback.
 
-Installed CPU sorters are tridesclous2 and spykingcircus2 (both bundled with
-spikeinterface[full]; no GPU needed). Kilosort4 etc. would need an NVIDIA GPU +
-PyTorch, which is not installed here.
+The CPU sorters tridesclous2, spykingcircus2, lupin and simple ship inside
+spikeinterface[full] and need no GPU. Kilosort4 runs where sorters.py says it
+can: a Windows/Linux machine with an NVIDIA GPU and the opt-in gpu group
+installed (uv sync --group dev --group gpu), e.g.
+
+    uv run --group gpu python scripts/run_sorting.py --sorter kilosort4 --duration 30
+
+It sorts the same preprocessed recording (aux dropped, probes.py geometry,
+bandpass + median reference) with this workspace's kilosort4 defaults from
+sorters.REPO_PARAM_DEFAULTS (no drift correction, no second reference). Asking
+for it on a machine without a usable GPU exits with the exact reason.
 """
 
 from __future__ import annotations
@@ -839,7 +847,7 @@ def resolve_sorter(name: str, use_docker: bool) -> str:
         return name
     st = sorters.status(name)
     reason = {
-        "gpu": "needs an NVIDIA GPU (not available here)",
+        "gpu": sorters.gpu_reason(name),
         "docker": "is a container sorter - re-run with --docker (and start Docker)",
         "unavailable": "is not installed and has no usable container image",
         "local": "is installed",  # unreachable (would be in runnable)

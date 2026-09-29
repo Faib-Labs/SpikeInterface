@@ -273,8 +273,12 @@ another in the menu (`p`), import a probeinterface `.json`/`.prb` with
 **Sorters.** Four sorters ship inside SpikeInterface itself - `tridesclous2`
 (the default), `spykingcircus2`, `lupin`, `simple` - run on CPU, and need no
 extra install. Others (mountainsort5, waveclus, ...) run through Docker when it
-is on (the menu's `m` manages images). **Kilosort4** and the other GPU sorters
-need an NVIDIA GPU and are not offered on this Mac.
+is on (the menu's `m` manages images). **Kilosort4** runs on a Windows or Linux
+machine with an NVIDIA GPU: install the opt-in GPU group with
+`uv sync --group dev --group gpu` (about 2.5 GB of CUDA PyTorch, so it is never part
+of a plain `uv sync`; `run.bat`/`run.ps1` add it automatically when `nvidia-smi` is
+found). Without an NVIDIA GPU (e.g. on a Mac) it and the other GPU sorters are
+listed but not offered.
 
 ## One-glance HTML report
 
