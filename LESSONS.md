@@ -8,6 +8,24 @@ process lessons.*
 
 ---
 
+**S12 (2026-09-28) - a test double hides the boundary where the real bug lives.** On the
+Windows audit, labelling a unit on 4 Judge failed on every real sort: the view's OptionList
+ids are strings, the curation record's ids are ints. The Pilot tests drove a FakeController
+and the harness labelled with ints, so neither ever crossed the real view-to-controller
+boundary with the view's own value. Lesson: the end-to-end harness must call the controller
+with exactly what the view sends, not with the controller's native types. Encoded:
+`check_workbench.check_judge` labels with `str(uid)`; `test_label_unit_accepts_the_string_id_4_judge_sends`.
+
+**S11 (2026-09-28) - Windows answers "is this a terminal?" wrongly for NUL, and children
+inherit the parent's terminal environment.** `sys.stdin.isatty()` is True for NUL, so every
+child the app starts with `stdin=DEVNULL` thought it was interactive and opened browser
+tabs; separately, a conhost window started from inside Windows Terminal inherited
+`WT_SESSION` (and a Claude Code shell's `NO_COLOR=1` turned a screenshot run grayscale).
+Lesson: on Windows, ask the OS (GetConsoleMode, the console window's class), never infer
+from isatty or inherited env vars; and screenshot tooling must clear the caller's
+colour/terminal variables. Encoded: `ui.stdin_is_terminal()` + `ui.legacy_console()`
+(CLAUDE.md Menu section), `docs/audits/WINDOWS_AUDIT_2026-09-28.md` F2/F7/F20.
+
 **S10 (2026-09-27) - a Textual member name can silently override an internal.** Building
 Spike 2.0, a screen method named `_render` (Textual's render hook) blanked the screen with an
 error deep in the compositor, a pane helper named `_name` (a Widget attribute) returned None,

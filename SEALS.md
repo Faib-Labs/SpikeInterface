@@ -30,7 +30,10 @@ A need left only in a chat summary is a need Ben never sees.*
   is the accepted STANDING ASSUMPTION (Ben, 2026-08-19: no adapter map is coming; reopen
   only if one ever arrives).
 - **Deployment target is the UPitt lab's Windows+GPU box**; Windows Docker-sort cleanup
-  crash fixed 2026-08-18 (`7940f96`); GPU-sorter enablement (kilosort4) not yet started (WD).
+  crash fixed 2026-08-18 (`7940f96`); **Spike 2.0 passed its Windows audit on the lab box
+  (2026-09-28) and kilosort4 is live on its RTX 3070 Ti** (opt-in `gpu` group, harness
+  line `kilosort4`, noise floor ~4.0 µV like every sorter). WD item 4 (a lab member's own
+  walk-through) remains.
 - **The takeaway surface (face1) is on main** (`8f651f2`, 2026-08-19): every surface -
   report, dashboard RESULTS, triage - reads ONE rollup (sort_summary.unit_rollup) with
   tri-state honesty (strong / passes-on-thin-evidence / sub-threshold / not judged), the
@@ -78,13 +81,9 @@ A need left only in a chat summary is a need Ben never sees.*
 
 ## OPEN - needs Ben
 
-- **V2 - the Windows audit**: branch `Version-2`; `START_HERE_WINDOWS.md` is the handoff
-  (three steps + a prompt for a Claude Code session on the lab box, which audits
-  functionally and visually and commits a report to `docs/audits/`). Or by hand:
-  follow `docs/WINDOWS_TEST.md` on the lab box (uv setup,
-  `scripts\check_workbench.py`, ten minutes in the app) and send back the harness output
-  plus a screenshot of anything wrong. First look on this Mac:
-  `uv run python SpikeInterface_Menu.py`. *(opened 2026-09-27)*
+- **V2 - push and merge**: the Windows audit is done and every finding fixed on
+  `Version-2` (report: `docs/audits/WINDOWS_AUDIT_2026-09-28.md`); the branch is
+  unpushed. Push it and merge to main when you are happy. *(narrowed 2026-09-28)*
 - **DECK - the dry read**: open `outputs/lab_meeting_deck.pptx` in PowerPoint and read
   the notes script aloud once (the file passes the validator and renders cleanly in
   LibreOffice, but a headless session cannot click through PowerPoint itself); two
@@ -92,8 +91,9 @@ A need left only in a chat summary is a need Ben never sees.*
   units 17 and 2 which genuinely meet the criteria, and `.si_menu.json` now pins
   `active_sorter: tridesclous2` so a bare `report` stays on the demo run despite the
   sweep's new sorts. *(opened 2026-08-19)*
-- **WD - lab-box access**: the Windows+GPU deployment track starts with one session on
-  that machine. *(opened 2026-08-18)*
+- **WD - lab acceptance**: items 1-3 are proven on the lab box (install, the full journey,
+  kilosort4 on the GPU); item 4 is a lab member walking load -> sort -> report on their own
+  machine without you driving. *(narrowed 2026-09-28)*
 - **W3 - the face pick**: the takeaway surface and the binned-rows dashboard are landed;
   the fuller direction, and the lab-requirements pass that shapes it (users, fluency,
   curation-vs-batch pain), is still his call. *(narrowed 2026-08-19)*
@@ -109,6 +109,13 @@ accepted; reopen only if a map ever arrives. Both feed THE CONDUCTOR v4 / GOAL_P
 ---
 
 ## The ledger (newest first)
+
+**2026-09-28 - the Windows audit, and every finding fixed; kilosort4 live on the lab box**
+- Did: audited Spike 2.0 on the lab box (20 findings), fixed all of them with three parallel builders plus a Fable review (ship, nine follow-ups folded), and made kilosort4 a real sorter on the NVIDIA GPU.
+- Means: the workbench is ready for the lab on Windows: suite 710 green from Git Bash and PowerShell, harness 18 PASS / 0 FAIL on the real data, every hand check in WINDOWS_TEST.md passing.
+- Moved: V2 audit closed (report `docs/audits/WINDOWS_AUDIT_2026-09-28.md`); WD items 1-3 done (kilosort4 20 units, 4.00 µV on the full recording); 4 Judge labelling (broken on every real sort) fixed.
+- Needs Ben: push `Version-2` and merge it; then WD item 4, a lab member's own walk-through.
+- Next: that walk-through; UX2-E (the HTML pages as one site) stays open.
 
 **2026-09-27 - Spike 2.0: built, tested end to end, reviewed**
 - Did: built the v2.0 mockups as the app (rail of six stages, one next step, a pane per stage, Settings for every value, palette, Runs + reproduce, unit evidence on 4 Judge), a sandboxed harness that drives every function on the real data, and folded a fix-first review (15 findings, incl. stale evidence after a re-sort, NaN input crashes, a Docker toggle that switched itself off).

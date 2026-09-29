@@ -1,5 +1,8 @@
 # Start here: the Windows audit of Spike 2.0
 
+**Done 2026-09-28:** the audit ran on the lab box and every finding is fixed; see
+`docs/audits/WINDOWS_AUDIT_2026-09-28.md`. The prompt below still works for a re-audit.
+
 Spike 2.0 lives on the branch **`Version-2`**. It has passed every automatic check on a
 Mac; nothing has run on Windows yet. This page hands the whole Windows audit to a Claude
 Code session on the lab machine. `START_HERE_WINDOWS.html` is the same content with copy buttons

@@ -8,6 +8,30 @@ nits and a few design calls (below, "What needs Ben").
 Branch `Version-2`, audited from `1f72fdb`; fixes are `818b5cf`..`6ba7c66`. Screenshots are
 in [`2026-09-28/`](2026-09-28/).
 
+## Resolution (same day, later): every finding fixed
+
+Ben asked for all of it fixed and for the GPU to be real. Three builders worked in
+parallel worktrees, a Fable review of the whole diff said **ship** (nine follow-ups, all
+folded in `34af50e`), and the result was re-verified on this machine: suite **710 passed**
+from Git Bash and from PowerShell, harness **18 PASS / 0 FAIL / 1 MANUAL** on the real
+recording, launch check OK, Windows Terminal and the classic console screenshotted again.
+
+| Finding | Fix |
+|---|---|
+| F1 Judge labelling | `818b5cf` |
+| F2 NUL counted as a terminal | `a7e56dc` |
+| F3 terminal_screenshots.ps1 | `6ba7c66` |
+| F4 sort result card, F12 cancel colour + wrapped %, F5 reproduce table, long paths in dialogs | `bcbd019`, `42c8846` (footer docked, repo-relative paths, the match report rendered from its JSON) |
+| F6 80x24, F11 mid-word cuts, F14 probe editor, F16 Explorer, F17 Judge wording | `22d7341`, `bcbd019` (key lines never drop a key; `ui.ellipsize` cuts at words) |
+| F7 classic console glyphs | `22d7341`, `34af50e` (detected from the console window class; "Enter", solid divider, block sparkline) |
+| F8 flaky splash test | `b607872` |
+| F9 suite rewrote the real report | `545560e` (the test builds in a sandbox; real `report.html` mtime unchanged across a full run) |
+| F10 GPU sorters on an NVIDIA machine | GPU track `e0dbc99`, `5ee449f`, harness step `256463f`: kilosort4 is offered here; full-recording sort 20 units, noise floor 4.00 µV |
+| F13 empty correlograms | `43aba88` (a "too few spikes" note instead) |
+| F15 GUI too wide / wrong unit, traces titled "python" | `42e8688` (maximized, opens on the judged unit, titled) |
+| F18 "slow" in-app builds | not slow: the dialog's clock kept counting after the command ended; fixed in `42c8846` |
+| F19, F20 | informational; F20's cause is in LESSONS S11 |
+
 ## Environment
 
 | | |

@@ -17,7 +17,17 @@ box) runs alongside everything.
 
 ---
 
-## ▶ NOW - updated 2026-09-27 (late): **Spike 2.0 built, tested, reviewed; the Windows run is Ben's**
+## ▶ NOW - updated 2026-09-28: **Spike 2.0 passed the Windows audit; every finding fixed; kilosort4 live**
+
+- Windows audit on the lab box: `docs/audits/WINDOWS_AUDIT_2026-09-28.md` (20 findings, all
+  fixed on `Version-2`, Fable review folded). Suite 710 green (Git Bash and PowerShell),
+  harness 18 PASS / 0 FAIL / 1 MANUAL including the new `kilosort4` line.
+- GPU (WD item 3): kilosort4 offered where `sorters.cuda_ready()`; opt-in `gpu` uv group;
+  run.bat/run.ps1 add it when `nvidia-smi` exists.
+- **Next: Ben pushes and merges `Version-2`; then WD item 4 (a lab member's own
+  walk-through).** UX2-E (the HTML pages as one site) stays open.
+
+## Previous NOW (2026-09-27, late): **Spike 2.0 built, tested, reviewed; the Windows run is Ben's**
 
 - Spike 2.0 (`goals/GOAL_V2.md`): `2c43891` build · `a45749d` the sandboxed end-to-end
   harness (`scripts/check_workbench.py`) · `24bb8b7` the fix-first review folded. Suite 675
@@ -75,10 +85,10 @@ box) runs alongside everything.
 | DEBT | recorded-debt bundle: report headers · D2b manifest · label home · dead code · extra-.nev | conductor prompt item 6 | **SEALED 2026-08-18** (`0127dac`) - all five closed; extra-.nev was a REAL latent bug (discovery by sort-order luck → now prefers-data + honest ambiguity refusal, one sealed test deliberately flipped); review ship, findings 1-4 folded; recorded: th-padding dead-click cosmetic |
 | 12 | W3 face | `goals/GOAL_W3_FACE.md` | **face1 (takeaway) LANDED** (`8f651f2`, two reviews folded) + **face2 (binned-rows dashboard) LANDED 2026-08-19** (`dd90687`, review ship, findings folded); the fuller direction stays Ben's pick |
 | 13 | W4 multi-recording | `goals/GOAL_W4_MULTI.md` | gated: W1+W2+lab data |
-| - | WD lab deployment items 1–4 | `goals/GOAL_WD_DEPLOY.md` | gated: lab-box access |
+| - | WD lab deployment items 1–4 | `goals/GOAL_WD_DEPLOY.md` | items 1-3 **DONE 2026-09-28** on the lab box (install, journey, kilosort4 on the GPU); item 4 (a lab member's own walk-through) open |
 | P8 | GOAL_PRESENT: the presentation arc (all eight items) | `goals/GOAL_PRESENT.md` | **SEALED 2026-08-19** (CONDUCTOR v4, this session): purge+pin `3b699cb` · advisory `5a106ea`+`11462fa`+fold `4917b7c` · params `c46773d`+`cb98780` · sweep judgment/page `98ff77b`+folds `a90edf0`/`288b48e` · facelift `07e5815`+fold `cb4735a` · palette `46a04d7` · deck `d748381`; three Fable reviews folded; suite 723 green |
 | UX2 | usability pass: harness · true words · curation in-app · keys · timeliness · HTML site | `goals/GOAL_UX2.md` | **0, A-D ABSORBED by V2** (2026-09-27); E (HTML pages as one site) open |
-| V2 | Spike 2.0: rail, every setting editable, values reproducible, the harness | `goals/GOAL_V2.md` | **SEALED 2026-09-27** (`2c43891` + `a45749d` + `24bb8b7`, review fix-first folded) - Windows acceptance run is Ben's |
+| V2 | Spike 2.0: rail, every setting editable, values reproducible, the harness | `goals/GOAL_V2.md` | **SEALED 2026-09-27** (`2c43891` + `a45749d` + `24bb8b7`, review fix-first folded); **Windows audit PASSED 2026-09-28**, all 20 findings fixed (`docs/audits/WINDOWS_AUDIT_2026-09-28.md`) |
 | B1 | BUG: bare `report` action crashes | prompt below | **SEALED 2026-08-18** (peer, `b43869e`) |
 | E1 | Explore overhaul: same-clock view + honest labels (Ben flag, 2026-08-19) | **SEALED** - and it surfaced: **channel 1 is pathological** (pure oscillation, inside the CMR) → first target for the queued bad-channel/preprocessing slice | **SEALED 2026-08-19** |
 | C1 | NEV online-vs-sorted comparison (Ben, 2026-08-18 eve) | engine **SEALED** (`39ca919`) - FINDING: the original .nev has ZERO online-sorted units | **SEALED** |
