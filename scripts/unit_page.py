@@ -209,7 +209,9 @@ def _similar(analyzer, top: int = 3) -> dict:
 # Figures (Plotly, the report's one chart theme)
 # --------------------------------------------------------------------------- #
 def figures(d: dict, colors: dict) -> list:
-    """[(title, plotly figure dict)] for one unit's card."""
+    """[(title, plotly figure)] for one unit's card. A correlogram or ISI panel
+    with nothing to draw (a low-count unit: no spike pairs in the window) is
+    (title, note) instead, so the card says why rather than showing empty axes."""
     import plotly.graph_objects as go
     from plotly.subplots import make_subplots
 
@@ -242,21 +244,31 @@ def figures(d: dict, colors: dict) -> list:
         figs.append(("Spikes on contacts (40 stored spikes over the template)", style(fig, 300)))
 
     rms = d["isi"]["refractory_ms"]
-    if d.get("acg"):
+    n_spikes = d["isi"]["n_spikes"]
+    title = f"Autocorrelogram (shaded: ±{rms:g} ms refractory window)"
+    if d.get("acg") and not any(d["acg"]["n"]):
+        figs.append((title, f"too few spikes for a correlogram ({n_spikes:,} spikes)"))
+    elif d.get("acg"):
         fig = go.Figure(go.Bar(x=d["acg"]["t_ms"], y=d["acg"]["n"], marker_color=accent,
                                marker_line_width=0))
         fig.add_vrect(x0=-rms, x1=rms, fillcolor=warn, opacity=0.18, line_width=0)
         fig.update_xaxes(title_text="lag (ms)")
         fig.update_yaxes(title_text="spike pairs")
-        figs.append((f"Autocorrelogram (shaded: ±{rms:g} ms refractory window)", style(fig, 240)))
+        figs.append((title, style(fig, 240)))
 
     isi = d["isi"]
-    fig = go.Figure(go.Bar(x=isi["t_ms"], y=isi["n"], marker_color=accent, marker_line_width=0))
-    fig.add_vrect(x0=0, x1=rms, fillcolor=warn, opacity=0.18, line_width=0)
-    fig.update_xaxes(title_text="time between spikes (ms)", range=[0, ISI_MAX_MS])
-    fig.update_yaxes(title_text="intervals")
-    figs.append((f"Time between spikes: {isi['inside']:,} of {max(0, isi['n_spikes'] - 1):,} "
-                 f"intervals inside {rms:g} ms", style(fig, 240)))
+    title = (f"Time between spikes: {isi['inside']:,} of {max(0, n_spikes - 1):,} "
+             f"intervals inside {rms:g} ms")
+    if not any(isi["n"]):
+        figs.append((title, f"too few spikes for an interval histogram ({n_spikes:,} spikes, "
+                            f"none within {ISI_MAX_MS:g} ms of another)"))
+    else:
+        fig = go.Figure(go.Bar(x=isi["t_ms"], y=isi["n"], marker_color=accent,
+                               marker_line_width=0))
+        fig.add_vrect(x0=0, x1=rms, fillcolor=warn, opacity=0.18, line_width=0)
+        fig.update_xaxes(title_text="time between spikes (ms)", range=[0, ISI_MAX_MS])
+        fig.update_yaxes(title_text="intervals")
+        figs.append((title, style(fig, 240)))
 
     a = d.get("amp")
     if a:
@@ -290,14 +302,17 @@ def figures(d: dict, colors: dict) -> list:
         figs.append((title, style(fig, 300).update_layout(showlegend=True)))
 
     c = d.get("ccg")
-    if c:
+    title = (f"Cross-correlogram with unit {c['with']} (a dip at 0 = two cells "
+             "that avoid each other; a peak = possibly one cell split in two)") if c else ""
+    if c and not any(c["n"]):
+        figs.append((title, f"too few spikes for a correlogram ({n_spikes:,} spikes in "
+                            f"unit {d['unit']}, no pairs with unit {c['with']} in the window)"))
+    elif c:
         fig = go.Figure(go.Bar(x=c["t_ms"], y=c["n"], marker_color=other, marker_line_width=0))
         fig.add_vrect(x0=-rms, x1=rms, fillcolor=warn, opacity=0.18, line_width=0)
         fig.update_xaxes(title_text="lag (ms)")
         fig.update_yaxes(title_text="spike pairs")
-        figs.append((f"Cross-correlogram with unit {c['with']} (a dip at 0 = two cells "
-                     "that avoid each other; a peak = possibly one cell split in two)",
-                     style(fig, 240)))
+        figs.append((title, style(fig, 240)))
     return figs
 
 
@@ -359,14 +374,22 @@ def build(sorter: str, run=None, out_path=None) -> Path:
                 + (f'<p class="sim">most similar templates: {html.escape(sim)}</p>' if sim else "")
                 + "".join(f'<p class="note">{html.escape(n)}</p>' for n in d["notes"]))
         # Each plot reserves its final height before it draws, so jumping to a unit
-        # lands on its card and stays there while the plots fill in.
-        plots = "".join(f'<figure><figcaption>{html.escape(t)}</figcaption>'
-                        f'<div class="plot" style="height:{int(f.layout.height or 260)}px" '
-                        f'data-fig="{uid}:{i}"></div></figure>'
-                        for i, (t, f) in enumerate(figs))
+        # lands on its card and stays there while the plots fill in. A panel with
+        # nothing to draw is its note, in the same box.
+        drawn = [f for _t, f in figs if not isinstance(f, str)]
+        plots, i = [], 0
+        for t, f in figs:
+            if isinstance(f, str):
+                box = f'<div class="plot empty">{html.escape(f)}</div>'
+            else:
+                box = (f'<div class="plot" style="height:{int(f.layout.height or 260)}px" '
+                       f'data-fig="{uid}:{i}"></div>')
+                i += 1
+            plots.append(f'<figure><figcaption>{html.escape(t)}</figcaption>{box}</figure>')
+        plots = "".join(plots)
         cards.append(f'<section class="card" id="unit-{uid}" data-unit="{uid}">{head}'
                      f'<div class="plots">{plots}</div></section>')
-        data_js[str(u)] = [json.loads(pio.to_json(f)) for _t, f in figs]
+        data_js[str(u)] = [json.loads(pio.to_json(f)) for f in drawn]
 
     title = f"{sorter} · run {paths['id']}"
     page = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -401,6 +424,9 @@ main {{ padding:16px 24px 80px; min-width:0; }}
 .plots figure:first-child {{ grid-column:1/-1; }}
 figure {{ margin:0; min-width:0; }} figcaption {{ font-size:13px; color:var(--muted); margin:0 0 2px; }}
 .plot {{ min-height:200px; }}
+.plot.empty {{ height:240px; display:flex; align-items:center; justify-content:center;
+  border:1px dashed var(--line); border-radius:8px; color:var(--muted); font-style:italic;
+  padding:0 16px; text-align:center; }}
 @media (max-width:760px) {{ .wrap {{ grid-template-columns:1fr; }} nav {{ display:none; }}
   .plots {{ grid-template-columns:1fr; }} }}
 </style></head><body>
@@ -414,7 +440,7 @@ refractory window {rms:g} ms · j / k or the arrow keys move between units</p></
 var FIGS = JSON.parse(document.getElementById("figs").textContent);
 function draw(card) {{
   if (card.dataset.drawn) return; card.dataset.drawn = "1";
-  card.querySelectorAll(".plot").forEach(function (el) {{
+  card.querySelectorAll(".plot[data-fig]").forEach(function (el) {{
     var k = el.dataset.fig.split(":"), f = FIGS[k[0]][+k[1]];
     Plotly.newPlot(el, f.data, f.layout, {{responsive:true, displaylogo:false}});
   }});
