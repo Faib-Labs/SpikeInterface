@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Load the LFP + spike events and save a few exploratory figures.
 
     uv run python scripts/explore_data.py            # uses the data in the repo root

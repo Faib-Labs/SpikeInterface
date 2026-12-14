@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Tests for SpikeInterface_Menu._data_report (the missing-data classifier).
 
 Guards the base-scoped presence check: the present/missing checklist must reflect

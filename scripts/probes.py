@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Probe-geometry registry - the single source of truth for electrode geometry.
 
 Like ``scripts/sorters.py`` this module returns plain Python data and imports the

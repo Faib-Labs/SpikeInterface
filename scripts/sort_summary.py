@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Per-sort array / yield summary - the group-requested headline metrics.
 
 Single source of truth for the six numbers the lab wants out of every sort:

@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Smoke test: confirm SpikeInterface is installed and can read this dataset.
 
 Run it after creating the environment:

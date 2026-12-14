@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Spike-sort the raw broadband recording (.ns5 @ ~30 kHz).
 
     uv run python scripts/run_sorting.py                          # tridesclous2, full recording

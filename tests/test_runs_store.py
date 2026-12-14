@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """The versioned run store (W2): the pointer rules, the smoke rule, legacy
 resolution, provenance completeness and the regeneration match report.
 

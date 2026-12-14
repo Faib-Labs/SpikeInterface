@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """P1 - probeinterface import into the probe library.
 
 All probe files are built in-test (never committed fixtures - imported probes

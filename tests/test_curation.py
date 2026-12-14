@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Tests for the curation lifecycle: record -> apply -> re-scored -> honest surfaces.
 
 The pure half (schema round-trip, provenance, the sentence every surface prints,

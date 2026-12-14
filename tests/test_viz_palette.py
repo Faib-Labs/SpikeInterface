@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Pins for viz_palette: the one home for chart colors.
 
 The color VALUES are validated by the dataviz skill's validator (the command

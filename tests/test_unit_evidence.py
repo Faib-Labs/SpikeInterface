@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Tests for unit_evidence: the Judge screen's per-unit evidence as plain data.
 
 Runs on a small synthetic sort with a known gain, so the µV gate is checked the

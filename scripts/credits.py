@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Who made SPIKE, in one place.
 
 Single source of truth for the author credit and license line. Every surface that

@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Visual regression snapshots of Spike 2.0 (pytest-textual-snapshot).
 
 These pin the v2 app (the rail over Home and the stage panes, Settings, the

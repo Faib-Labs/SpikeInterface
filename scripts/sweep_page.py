@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """The sorter shootout: outputs/sweep.html, one page, one question.
 
     uv run python scripts/sweep_page.py                       # build + print the path

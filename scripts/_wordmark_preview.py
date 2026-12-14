@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Preview the dashboard wordmark tiers in the terminal (dev aid).
 
     uv run python scripts/_wordmark_preview.py

@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Spike 2.0 - the Textual app: the journey rail over six stage panes.
 
 The view for ``SpikeInterface_Menu.py`` (goals/GOAL_V2.md is its spec). Like the

@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Structural golden checks for the generated HTML report.
 
 Builds a FRESH report with today's ``report.py`` into a pytest tmp dir (never

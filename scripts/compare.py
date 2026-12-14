@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Build a standalone interactive comparison of two sorts.
 
     uv run python scripts/compare.py                        # two saved sorters

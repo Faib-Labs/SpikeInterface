@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """The em-dash pin: U+2014 is banned from this repo (Ben, 2026-08-19).
 
 Hard boundary from the 2026-08-19 interview (NORTHSTAR.md, decisions of

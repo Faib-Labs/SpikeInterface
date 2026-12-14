@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """The curation record: decisions saved, applied to a curated Sorting, re-scored.
 
     uv run python scripts/curation.py show  --sorter tridesclous2

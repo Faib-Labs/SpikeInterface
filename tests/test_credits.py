@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """The author credit is stated once (scripts/credits.py) and every surface agrees."""
 
 from pathlib import Path

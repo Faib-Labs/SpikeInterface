@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Per-unit evidence for judging a unit by eye - as plain data.
 
     uv run python scripts/unit_evidence.py --sorter tridesclous2 --unit 16

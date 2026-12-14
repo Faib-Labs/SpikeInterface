@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Build a single self-contained interactive HTML report for the recording.
 
     uv run python scripts/report.py --sorter tridesclous2         # build + print path

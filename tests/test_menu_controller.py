@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Tests for the launcher's pure helpers (no SpikeInterface / no controller I/O)."""
 from __future__ import annotations
 

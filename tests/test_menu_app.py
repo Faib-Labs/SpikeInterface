@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Textual Pilot tests for the modal screens Spike 2.0 reuses (scripts/menu_app.py):
 the in-UI sort and its result card, the report build, the parameter editor, the
 Docker download and the Sorters and Docker hub - plus the shared help text and the

@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Sorter registry - discovery, availability, parameters, and running.
 
 Single source of truth for which spike sorters this workspace can use. Replaces

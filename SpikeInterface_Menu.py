@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """PFCM7 SpikeInterface workspace - single front-door menu launcher.
 
     uv run python SpikeInterface_Menu.py            # interactive status + menu

@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Tests for blackrock_io.py: file-set discovery and the .nev unit classes.
 
 Discovery is the part that bites: this repo's folder permanently holds a SECOND

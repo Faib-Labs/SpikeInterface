@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Hermetic unit tests for scripts/probes.py (no probeinterface/numpy needed for
 the pure data-model + feature paths; build/catalog tests live separately)."""
 from __future__ import annotations

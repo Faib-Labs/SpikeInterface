@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """unit_page: the units page draws every unit of a run from its saved analyzer,
 in µV (never scaled twice), flagged units first, and degrades - never crashes -
 when an extension is missing. Runs on a small synthetic sort."""

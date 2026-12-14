@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Pure, dependency-free progress math for the in-UI Docker-image download.
 
 No Textual / Docker imports - like ``scripts/sort_progress.py`` this holds the

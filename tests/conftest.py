@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Pytest setup for the menu tests.
 
 Adds ``scripts/`` to ``sys.path`` (the project isn't an installed package) and

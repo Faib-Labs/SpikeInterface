@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Show the recording's channels and its collection sites (probe geometry).
 
     uv run python scripts/show_channels.py                     # all channels + probe map

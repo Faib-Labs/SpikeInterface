@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 # Launch the SpikeInterface menu via uv (PowerShell).
 #   .\run.ps1            # interactive menu
 #   .\run.ps1 report     # run one action directly

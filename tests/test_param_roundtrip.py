@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """End-to-end pins for the sorter-parameter round trip.
 
 The chain Ben asked to be sure of, and where each link lives:

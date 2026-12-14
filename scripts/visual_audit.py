@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Screenshot every screen of Spike 2.0, at several terminal sizes, into one gallery.
 
     uv run python scripts/visual_audit.py                 # -> outputs/visual_audit/index.html

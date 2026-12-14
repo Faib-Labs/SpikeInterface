@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Thin shim - the report flow now lives in the root SpikeInterface_Menu.py.
 
     uv run python scripts/make_report.py                 # builds + opens the report

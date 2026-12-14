@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Reusable loaders for Blackrock / Ripple (.nev / .nsX) recordings.
 
 Thin wrappers around SpikeInterface + neo so the rest of the project (scripts

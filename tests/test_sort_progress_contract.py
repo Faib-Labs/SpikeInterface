@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Contract tests for the sort-progress JSON event protocol.
 
 ``scripts/sort_progress.py`` is the wire protocol between ``run_sorting.py``

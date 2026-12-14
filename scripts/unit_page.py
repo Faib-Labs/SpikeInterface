@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """The units page: every unit of a saved sort as a card of real plots, one page.
 
     uv run python scripts/unit_page.py --sorter tridesclous2          # the current run

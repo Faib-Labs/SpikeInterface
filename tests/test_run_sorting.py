@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Unit tests for run_sorting's pure helpers (no real sorting)."""
 from __future__ import annotations
 

@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Tests for the Phy round trip: export → a curator's verdicts → back in the record.
 
 The import half is pure Python (csv + json), so all of it runs on a fake Phy

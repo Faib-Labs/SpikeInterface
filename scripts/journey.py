@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """The researcher's journey: where this recording stands, and the one thing to do next.
 
 Single source of truth for the Spike 2.0 dashboard's **rail** (the six stage marks and

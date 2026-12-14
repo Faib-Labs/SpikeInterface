@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """The one home for chart colors: the periwinkle palette every HTML surface reads.
 
 Ben's decision of record (2026-08-19, the interview): periwinkle anchors the

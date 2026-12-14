@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Every user-editable setting: one schema, one validator, one mapping to the sort.
 
 Single source of truth for **what a researcher can change and what it does**. The

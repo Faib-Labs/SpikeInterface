@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Unit tests for the pure download-progress module (scripts/download_stats.py).
 
 No Textual / Docker imports - timestamps are injected so the clock is deterministic.

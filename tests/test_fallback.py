@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Tests for the typed / prompt_toolkit fallback menu (no Textual).
 
 The fallback is intentionally NON-parity with the Textual app (no accordion,

@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Pilot tests for Spike 2.0 (scripts/spike_app.py): the rail, Home's next step,
 the six stage panes, Settings, the palette, Runs and reproduce - over the
 FakeController (tests/conftest.py), which mirrors MenuController's v2 contract.

@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """journey.py - the rail's marks, the next step, report freshness, the probe map and
 recent activity - over hand-built snapshots (the pure half; snapshot() itself reads
 the run store and is exercised end to end by scripts/check_workbench.py)."""

@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Reusable modal screens for the Spike 2.0 app (``scripts/spike_app.py``).
 
 The dashboard itself - the journey rail, the stage panes, Settings, the palette,

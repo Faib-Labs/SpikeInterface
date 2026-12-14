@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Hermetic unit tests for scripts/sorters.py.
 
 The registry's discovery functions import SpikeInterface lazily, so every test

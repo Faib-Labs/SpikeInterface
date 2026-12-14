@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Small rich-based terminal UI for SpikeInterface_Menu.py.
 
 Mirrors the look of scripts/run_sorting.py's ConsoleUI (banner rules, cyan/bold

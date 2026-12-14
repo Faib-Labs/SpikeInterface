@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """The confidence harness's sandbox rules (no sort is run here).
 
 check_workbench.py promises it never touches real state: it runs from a throwaway

@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Pure, dependency-free progress protocol between ``run_sorting.py`` (emitter,
 in a subprocess) and the Textual ``SortProgressScreen`` (consumer).
 

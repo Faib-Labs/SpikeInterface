@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Build START_HERE_WINDOWS.html from START_HERE_WINDOWS.md (the one source).
 
     uv run python scripts/start_here_page.py

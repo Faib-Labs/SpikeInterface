@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Tests for compare.py: saved-sort discovery + the --online (.nev) mode.
 
 The online mode is pinned with synthetic ``NumpySorting``s so none of it needs a

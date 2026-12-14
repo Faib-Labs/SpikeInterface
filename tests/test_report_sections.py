@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Unit tests for the new report HTML sections (array/yield summary + probe map)
 and the show_channels utility's pure helpers. A stub analyzer keeps these
 SpikeInterface-free and fast; full rendering is exercised end-to-end elsewhere.

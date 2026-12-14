@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """The confidence harness: drive every workbench function against the real recording.
 
     uv run python scripts/check_workbench.py                    # every function, quick sorts

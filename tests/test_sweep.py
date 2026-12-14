@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Tests for the sorter sweep: the pair test (compare.py) and its page.
 
 The pair test is pinned over synthetic ``NumpySorting``s, so none of it needs a

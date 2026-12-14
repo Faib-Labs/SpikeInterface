@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """B1 regression - a bare ``report`` (no --sorter) must resolve a sorter and
 never crash joining a None into the analyzer path.
 

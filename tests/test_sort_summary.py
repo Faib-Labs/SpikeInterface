@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Benjamin Faibussowitsch. Author: Benjamin Faibussowitsch. See LICENSE and AUTHORS.md.
 """Tests for the pure (SpikeInterface-free) side of the array/yield summary:
 persistence round-trip + the formatting helpers the menu/report/compare render.
 
