@@ -48,6 +48,7 @@ from plotly.subplots import make_subplots
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import blackrock_io as bio  # noqa: E402
+import credits  # noqa: E402  (the one home for the author credit)
 import curation  # noqa: E402  (curation record + curated-vs-raw state; no SI)
 import runs  # noqa: E402  (the run store: which saved run is current)
 import sort_summary  # noqa: E402  (array/yield headline metrics: load/compute/format)
@@ -745,7 +746,8 @@ def _html_document(title, sections, heading=None, subtitle=None) -> str:
 <h1>{html.escape(heading or title)}</h1>
 <p class="sub">{subtitle}</p>
 {''.join(body)}
-<p class="page-foot">Generated {generated} - self-contained, works offline.</p>
+<p class="page-foot">Generated {generated} - self-contained, works offline.<br>
+{html.escape(credits.APP_NAME)} · {html.escape(credits.credit_line())}</p>
 </main>
 </div>
 </body></html>"""

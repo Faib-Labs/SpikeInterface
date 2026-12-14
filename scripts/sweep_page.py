@@ -38,6 +38,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import blackrock_io as bio  # noqa: E402
+import credits  # noqa: E402  (the one home for the author credit)
 import compare  # noqa: E402  (the one matcher: recovery + the pair test)
 import curation  # noqa: E402  (whether a sorter also has a curated result)
 import runs  # noqa: E402  (the run store: which saved run is current)
@@ -789,7 +790,8 @@ preprocessing runs before the sorter sees anything.</p>
 </section>
 </main>
 <footer>Self-contained: no scripts, no external assets, works offline. Rebuild with
-<code>uv run python scripts/sweep_page.py</code>.</footer>
+<code>uv run python scripts/sweep_page.py</code>.<br>
+{html.escape(credits.APP_NAME)} · {html.escape(credits.credit_line())}</footer>
 </div>
 </body></html>"""
 

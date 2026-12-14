@@ -14,6 +14,8 @@ import shutil
 import sys
 from pathlib import Path
 
+import credits  # the one home for the author credit (pure data)
+
 # Selectable accent themes for the UI chrome (headers, tabs, pointer, rules).
 # The blue+gold shield is fixed and not affected. Picked via the menu's Theme
 # action and persisted locally; see SpikeInterface_Menu.py.
@@ -297,9 +299,7 @@ HELP_TOPICS = [
       "6 Share  Enter open · r rebuild · f folder",
       "         x export recipe"]),
     ("about", "About",
-     ["University of Pittsburgh · SpikeInterface.",
-      "A friendly front-end to the SpikeInterface",
-      "spike-sorting toolkit."]),
+     credits.about_lines()),
 ]
 
 

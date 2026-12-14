@@ -338,7 +338,9 @@ stage is broken it shows up as a red/SKIP row instead of crashing the report.
 
 ## Author
 
-Created and maintained by Benjamin Faibussowitsch.
+Created and maintained by Benjamin Faibussowitsch. Full credits: [AUTHORS.md](AUTHORS.md).
+The app states the same on its launch screen and under Help (`?`), and every HTML page
+carries it in its foot; `scripts/credits.py` is the one source for all of them.
 
 ## License
 

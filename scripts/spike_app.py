@@ -596,7 +596,8 @@ class SplashScreen(Screen):
             t.append_text(row)
             t.append("\n")
         t.append("\n")
-        t.append("  the SpikeInterface workbench · University of Pittsburgh\n\n", style=SEC)
+        t.append("  the SpikeInterface workbench · University of Pittsburgh\n", style=SEC)
+        t.append(f"  {ui.credits.credit_line()}\n\n", style=MUTED)
         for ok, label, text in getattr(self._c, "startup_checklist", lambda: [])():
             g, col = ("✓", GREEN) if ok else (("·", MUTED) if ok is None else ("!", AMBER))
             t.append(f"  {g}  ", style=f"bold {col}")

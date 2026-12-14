@@ -53,6 +53,7 @@ re-implement or hardcode around it.
 | `ui.py` | shared rich styling, themes, fallback widgets, `HELP_TOPICS` | |
 | `spike_app.py` + `menu_app.py` | the Spike 2.0 app (rail, panes, Settings, palette, Runs) + the modals it reuses: the view | import SpikeInterface |
 | `SpikeInterface_Menu.py` (root) | `MenuController`: data and actions behind the view | |
+| `credits.py` | the author credit and license line the splash, Help's About and the HTML page foots quote (pinned by `tests/test_credits.py`) | type the author's name into a surface |
 | `check_workbench.py` | the sandboxed end-to-end check of every function (the Windows acceptance test) | test against the real outputs/ or settings |
 
 The six metrics `sort_summary` owns: **V_pp**, **SNR**, **noise floor**, **yield** (% of
