@@ -35,9 +35,10 @@ in a chat summary is a need Ben never sees. Ledger before Spike 2.0: tag
 - **WD - lab acceptance**: items 1-3 are proven on the lab box (install, the full journey,
   kilosort4 on the GPU); item 4 is a lab member walking load -> sort -> report on their own
   machine without you driving. *(narrowed 2026-09-28)*
-- **License and credit**: `LICENSE` (MIT, sole copyright), `CITATION.cff` and the README
-  Author section were added 2026-12-14; confirm against Pitt's software policy and the
-  second commit author before relying on them, and merge to `main` for GitHub to show them.
+- **License and credit**: `LICENSE` (all rights reserved, sole copyright), `CITATION.cff`,
+  `AUTHORS.md` and the in-app credit were added 2026-12-14; the repo was made private and
+  the second collaborator removed the same day. Confirm against Pitt's software policy;
+  merge `Version-2` to `main` so the default branch carries them.
   *(opened 2026-12-14)*
 
 ---

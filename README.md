@@ -344,4 +344,5 @@ carries it in its foot; `scripts/credits.py` is the one source for all of them.
 
 ## License
 
-MIT. See the LICENSE file.
+All rights reserved. This is not open-source software: no use, copying or
+redistribution without written permission. See the LICENSE file.

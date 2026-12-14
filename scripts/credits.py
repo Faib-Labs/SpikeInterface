@@ -15,7 +15,7 @@ from __future__ import annotations
 APP_NAME = "SPIKE"
 AUTHOR = "Benjamin Faibussowitsch"
 YEAR = 2026
-LICENSE = "MIT"
+LICENSE = "All rights reserved"
 REPO_URL = "https://github.com/Ben-Faib/SpikeInterface"
 
 # The one sentence every surface quotes.
@@ -24,8 +24,8 @@ COPYRIGHT = f"Copyright (c) {YEAR} {AUTHOR}"
 
 
 def credit_line() -> str:
-    """``Created by <author> · MIT license`` - the short line for a splash or a page foot."""
-    return f"{CREDIT} · {LICENSE} license"
+    """``Created by <author> · All rights reserved`` - the short line for a splash or a page foot."""
+    return f"{CREDIT} · {LICENSE}"
 
 
 def about_lines() -> "list[str]":
@@ -35,7 +35,7 @@ def about_lines() -> "list[str]":
         f"by {AUTHOR}.",
         "",
         COPYRIGHT,
-        f"Released under the {LICENSE} license: see LICENSE.",
+        f"{LICENSE}. Not open source: see LICENSE.",
         "How to cite it: CITATION.cff. Credits: AUTHORS.md.",
         "",
         "Built on SpikeInterface, which is its own",
