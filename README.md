@@ -335,3 +335,11 @@ stage is broken it shows up as a red/SKIP row instead of crashing the report.
 - Installation tips: <https://github.com/SpikeInterface/spikeinterface/tree/main/installation_tips>
 - Blackrock extractor API: `spikeinterface.extractors.read_blackrock` /
   `read_blackrock_sorting`
+
+## Author
+
+Created and maintained by Benjamin Faibussowitsch.
+
+## License
+
+MIT. See the LICENSE file.

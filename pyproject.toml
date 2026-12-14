@@ -3,6 +3,8 @@ name = "spikeinterface-pfcm7"
 version = "0.1.0"
 description = "SpikeInterface workspace for the PFCM7 Blackrock/Ripple recording"
 readme = "README.md"
+authors = [{ name = "Benjamin Faibussowitsch" }]
+license = { text = "MIT" }
 requires-python = "==3.12.*"
 dependencies = [
     "spikeinterface[full,widgets]>=0.104,<0.105",

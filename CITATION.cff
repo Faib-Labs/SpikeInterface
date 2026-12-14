@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+title: SPIKE
+message: "If you use this software, please cite it."
+type: software
+authors:
+  - family-names: Faibussowitsch
+    given-names: Benjamin
+license: MIT
+repository-code: "https://github.com/Ben-Faib/SpikeInterface"
