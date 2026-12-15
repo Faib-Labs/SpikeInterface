@@ -1,6 +1,6 @@
 [project]
 name = "spikeinterface-pfcm7"
-version = "0.1.0"
+version = "1.0.0"
 description = "SpikeInterface workspace for the PFCM7 Blackrock/Ripple recording"
 readme = "README.md"
 authors = [{ name = "Benjamin Faibussowitsch", email = "bef155@pitt.edu" }]

@@ -1,0 +1,18 @@
+{
+  "title": "SPIKE: a spike-sorting workbench built on SpikeInterface",
+  "upload_type": "software",
+  "creators": [
+    {
+      "name": "Faibussowitsch, Benjamin"
+    }
+  ],
+  "description": "SPIKE is a spike-sorting workbench built on SpikeInterface. It takes a Blackrock/Ripple recording from raw data to curated, reproducible, shareable single units: loading, sorting, per-unit evidence, curation, a versioned run store, and self-contained HTML reports, driven from a terminal app. Designed and written by Benjamin Faibussowitsch. All rights reserved: see the LICENSE file.",
+  "access_right": "open",
+  "license": "other-closed",
+  "keywords": [
+    "spike sorting",
+    "electrophysiology",
+    "SpikeInterface",
+    "neuroscience"
+  ]
+}
