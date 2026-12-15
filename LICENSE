@@ -7,6 +7,15 @@ No permission is granted to use, copy, modify, merge, publish, distribute,
 sublicense, or sell copies of the Software, in whole or in part, without the
 prior written permission of the copyright holder.
 
+Research use by the lab. The research laboratory at the University of
+Pittsburgh for which the Software was built (referred to in this repository as
+Tracy's lab), and its current members acting for that laboratory, may install
+and run the Software for the laboratory's own research. This permission does
+not include redistributing the Software, publishing it, or presenting it as the
+work of anyone other than its author. Publications and presentations that use
+the Software should credit Benjamin Faibussowitsch as its author (see
+CITATION.cff).
+
 Access to the source code, including access to a repository that contains it,
 does not grant any license or right to the Software.
 
