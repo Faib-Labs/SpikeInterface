@@ -17,6 +17,7 @@ AUTHOR = "Benjamin Faibussowitsch"
 EMAIL = "bef155@pitt.edu"
 YEAR = 2026
 LICENSE = "All rights reserved"
+DOI = "10.5281/zenodo.25221555"  # all versions; each release also gets its own
 REPO_URL = "https://github.com/Faib-Labs/SpikeInterface"
 
 # The one sentence every surface quotes.
@@ -33,7 +34,8 @@ def stamp() -> dict:
     """The author record written into every run's ``run_info.json`` (key ``software``),
     so a sort's output folder names who wrote the tool that made it."""
     return {"name": APP_NAME, "author": AUTHOR, "contact": EMAIL,
-            "copyright": COPYRIGHT, "license": LICENSE, "repository": REPO_URL}
+            "copyright": COPYRIGHT, "license": LICENSE, "repository": REPO_URL,
+            "doi": DOI}
 
 
 def meta_tags() -> str:
@@ -53,6 +55,7 @@ def about_lines() -> "list[str]":
         COPYRIGHT,
         f"{LICENSE}. Not open source: see LICENSE.",
         f"Contact: {EMAIL}",
+        f"DOI: {DOI}",
         "How to cite it: CITATION.cff. Credits: AUTHORS.md.",
         "",
         "Built on SpikeInterface, which is its own",

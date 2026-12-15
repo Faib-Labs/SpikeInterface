@@ -347,8 +347,10 @@ carries it in its foot; `scripts/credits.py` is the one source for all of them.
 If you use SPIKE in research, a talk or a poster, please credit it in your methods:
 
 > Faibussowitsch, B. (2026). SPIKE: a spike-sorting workbench built on SpikeInterface
-> [Computer software]. https://github.com/Faib-Labs/SpikeInterface
+> [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.25221555
 
+That DOI always points to the latest version; each release also has its own
+(1.0.0 is `10.5281/zenodo.25221556`). Source: https://github.com/Faib-Labs/SpikeInterface.
 Machine-readable form: `CITATION.cff` (GitHub's "Cite this repository" button).
 Contact: <bef155@pitt.edu>.
 

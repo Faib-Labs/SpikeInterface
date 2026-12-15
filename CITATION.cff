@@ -2,6 +2,7 @@ cff-version: 1.2.0
 title: SPIKE
 message: "If you use this software, please cite it."
 type: software
+doi: 10.5281/zenodo.25221555
 version: 1.0.0
 date-released: 2026-12-14
 abstract: "SPIKE is a spike-sorting workbench built on SpikeInterface: it takes a Blackrock/Ripple recording from raw data to curated, reproducible, shareable single units through a terminal app and self-contained HTML reports."
