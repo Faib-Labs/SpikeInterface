@@ -20,12 +20,9 @@ git shortlog -sn --no-merges
 As of 2026-12-14: 293 of 307 non-merge commits, and all but about ten lines of the Python
 in the tree, are Benjamin Faibussowitsch's.
 
-## Other contributions
+## Other contributors
 
-- `aleece-alolimat`: 14 commits on 2026-10-06, a documentation and housekeeping pass
-  (CLAUDE.md turned into an index, `docs/ARCHITECTURE.md` and `docs/INVARIANTS.md` split out
-  of it, finished briefs retired, small fixes to the conductor skills). No changes to the
-  pipeline or the app.
+See the commit history.
 
 ## Built on
 
