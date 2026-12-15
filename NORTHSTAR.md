@@ -9,8 +9,8 @@ update this file. Method lives in `LOOPS.md`; per-brief detail in `goals/`; the 
 
 **A spike-sorting workbench a researcher can trust and operate alone** - built for the UPitt
 (University of Pittsburgh) researchers in Tracy's lab, whose recordings this repo's
-`PFCM7_d0ephys_Block2` block comes from, by **Benjamin Faibussowitsch in collaboration with
-Aleece Al-Olimat**. The lab wants the industry-standard **SpikeInterface** underneath; the
+`PFCM7_d0ephys_Block2` block comes from, by **Benjamin Faibussowitsch**, for
+Aleece Al-Olimat, for use in her lab. The lab wants the industry-standard **SpikeInterface** underneath; the
 workbench is the trustworthy, operable face on it. It takes a raw Blackrock/Ripple recording
 to **curated, reproducible, shareable single units**: load → sort → inspect → curate →
 report, on the lab's own machine, without the operator needing to know SpikeInterface,
