@@ -5,4 +5,5 @@ type: software
 authors:
   - family-names: Faibussowitsch
     given-names: Benjamin
+    email: bef155@pitt.edu
 repository-code: "https://github.com/Faib-Labs/SpikeInterface"

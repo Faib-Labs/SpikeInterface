@@ -33,6 +33,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import credits  # noqa: E402  (the one home for the author credit)
 import blackrock_io as bio  # noqa: E402
 
 OUTPUT_DIR = bio.REPO_ROOT / "outputs"
@@ -217,6 +218,7 @@ def write_gallery(figures: list[tuple[str, Path]], out_path: Path) -> None:
         )
     out_path.write_text(
         "<!doctype html><html><head><meta charset='utf-8'>"
+        + credits.meta_tags() +
         "<title>Raw-data exploration</title><style>"
         "body{font-family:system-ui,sans-serif;max-width:1100px;margin:2rem auto;"
         "padding:0 1rem;background:#fff;color:#222}"
@@ -225,7 +227,9 @@ def write_gallery(figures: list[tuple[str, Path]], out_path: Path) -> None:
         "</style></head><body><h1>Raw-data exploration</h1>"
         "<p>Static figures from the raw recording (no spike sorting involved). "
         "The PNGs sit next to this file in <code>outputs/</code>.</p>"
-        + "".join(sections) + "</body></html>",
+        + "".join(sections)
+        + f"<p style='color:#888;font-size:.85rem'>{credits.APP_NAME} &middot; {credits.credit_line()}</p>"
+        + "</body></html>",
         encoding="utf-8",
     )
 

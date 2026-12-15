@@ -342,6 +342,16 @@ Created and maintained by Benjamin Faibussowitsch. Full credits: [AUTHORS.md](AU
 The app states the same on its launch screen and under Help (`?`), and every HTML page
 carries it in its foot; `scripts/credits.py` is the one source for all of them.
 
+## How to cite
+
+If you use SPIKE in research, a talk or a poster, please credit it in your methods:
+
+> Faibussowitsch, B. (2026). SPIKE: a spike-sorting workbench built on SpikeInterface
+> [Computer software]. https://github.com/Faib-Labs/SpikeInterface
+
+Machine-readable form: `CITATION.cff` (GitHub's "Cite this repository" button).
+Contact: <bef155@pitt.edu>.
+
 ## License
 
 All rights reserved. This is not open-source software: no use, copying or

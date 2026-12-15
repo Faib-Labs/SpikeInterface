@@ -736,6 +736,7 @@ def _html_document(title, sections, heading=None, subtitle=None) -> str:
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+{credits.meta_tags()}
 <title>{html.escape(title)}</title>
 <style>{_CSS}</style>
 <script>{get_plotlyjs()}</script>

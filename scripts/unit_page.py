@@ -47,6 +47,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import blackrock_io as bio  # noqa: E402
+import credits  # noqa: E402  (the one home for the author credit)
 import runs  # noqa: E402
 import sort_summary  # noqa: E402
 
@@ -395,6 +396,7 @@ def build(sorter: str, run=None, out_path=None) -> Path:
     title = f"{sorter} · run {paths['id']}"
     page = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+{credits.meta_tags()}
 <title>Units · {html.escape(title)}</title>
 <script>{get_plotlyjs()}</script>
 <style>
@@ -435,7 +437,8 @@ figure {{ margin:0; min-width:0; }} figcaption {{ font-size:13px; color:var(--mu
 <p>{len(ordered)} units, flagged first · raw sorter output (the ids 4 Judge labels) ·
 {html.escape(str((info.get("recording") or {}).get("base") or ""))} ·
 refractory window {rms:g} ms · j / k or the arrow keys move between units</p></header>
-<div class="wrap"><nav>{''.join(nav)}</nav><main>{''.join(cards)}</main></div>
+<div class="wrap"><nav>{''.join(nav)}</nav><main>{''.join(cards)}
+<p style="color:#888;font-size:12.5px;margin:32px 0 16px">{html.escape(credits.APP_NAME)} · {html.escape(credits.credit_line())}</p></main></div>
 <script id="figs" type="application/json">{json.dumps(data_js)}</script>
 <script>
 var FIGS = JSON.parse(document.getElementById("figs").textContent);

@@ -737,6 +737,7 @@ sorter produced. Nothing on this page is a curation decision.</p>
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+{credits.meta_tags()}
 <title>Sorter shootout · PFCM7_d0ephys_Block2</title>
 <style>{_css()}</style>
 </head><body>

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 APP_NAME = "SPIKE"
 AUTHOR = "Benjamin Faibussowitsch"
+EMAIL = "bef155@pitt.edu"
 YEAR = 2026
 LICENSE = "All rights reserved"
 REPO_URL = "https://github.com/Faib-Labs/SpikeInterface"
@@ -28,6 +29,21 @@ def credit_line() -> str:
     return f"{CREDIT} · {LICENSE}"
 
 
+def stamp() -> dict:
+    """The author record written into every run's ``run_info.json`` (key ``software``),
+    so a sort's output folder names who wrote the tool that made it."""
+    return {"name": APP_NAME, "author": AUTHOR, "contact": EMAIL,
+            "copyright": COPYRIGHT, "license": LICENSE, "repository": REPO_URL}
+
+
+def meta_tags() -> str:
+    """``<meta>`` author/copyright tags for the head of every HTML page the tool writes.
+    No URL: the pages are pinned self-contained (no external links)."""
+    return (f'<meta name="author" content="{AUTHOR}">'
+            f'<meta name="copyright" content="{COPYRIGHT}. {LICENSE}.">'
+            f'<meta name="generator" content="{APP_NAME} by {AUTHOR}">')
+
+
 def about_lines() -> "list[str]":
     """The Help screen's About topic. Every line fits the 50-column help pane."""
     return [
@@ -36,6 +52,7 @@ def about_lines() -> "list[str]":
         "",
         COPYRIGHT,
         f"{LICENSE}. Not open source: see LICENSE.",
+        f"Contact: {EMAIL}",
         "How to cite it: CITATION.cff. Credits: AUTHORS.md.",
         "",
         "Built on SpikeInterface, which is its own",

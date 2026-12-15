@@ -7,7 +7,7 @@ SPIKE and maintains it: the loaders, the sort pipeline, the metrics, curation, t
 store, the HTML reports, and the Spike 2.0 terminal app.
 
 Copyright (c) 2026 Benjamin Faibussowitsch. All rights reserved (see `LICENSE`).
-To cite it, see `CITATION.cff`.
+To cite it, see `CITATION.cff`. Contact: <bef155@pitt.edu>.
 
 ## The record
 

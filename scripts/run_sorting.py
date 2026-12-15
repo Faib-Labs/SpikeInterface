@@ -97,6 +97,7 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import credits  # noqa: E402  (the one home for the author credit)
 import blackrock_io as bio  # noqa: E402
 import runs  # noqa: E402  (the versioned run store: run dirs, the pointer, provenance)
 import sort_progress as _sp  # noqa: E402  (pure JSON progress protocol)
@@ -583,6 +584,7 @@ def _write_run_info(out: Path, args, **fields) -> None:
         "packages": runs.package_versions(),
         "platform": runs.platform_info(),
         "git": runs.git_info(),
+        "software": credits.stamp(),
         **fields,
     }
     try:
