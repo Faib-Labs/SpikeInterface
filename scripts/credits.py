@@ -16,7 +16,7 @@ APP_NAME = "SPIKE"
 AUTHOR = "Benjamin Faibussowitsch"
 YEAR = 2026
 LICENSE = "All rights reserved"
-REPO_URL = "https://github.com/Pitt-Spike/SpikeInterface"
+REPO_URL = "https://github.com/Faib-Labs/SpikeInterface"
 
 # The one sentence every surface quotes.
 CREDIT = f"Created by {AUTHOR}"

@@ -13,7 +13,7 @@ Code session on the lab machine. `START_HERE_WINDOWS.html` is the same content w
 1. **Get the branch** (PowerShell, in the folder where the project should live):
 
    ```powershell
-   git clone -b Version-2 https://github.com/Pitt-Spike/SpikeInterface.git
+   git clone -b Version-2 https://github.com/Faib-Labs/SpikeInterface.git
    cd SpikeInterface
    ```
 

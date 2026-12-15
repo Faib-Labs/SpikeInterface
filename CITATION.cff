@@ -5,4 +5,4 @@ type: software
 authors:
   - family-names: Faibussowitsch
     given-names: Benjamin
-repository-code: "https://github.com/Pitt-Spike/SpikeInterface"
+repository-code: "https://github.com/Faib-Labs/SpikeInterface"

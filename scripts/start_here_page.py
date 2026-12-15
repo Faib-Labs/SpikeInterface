@@ -100,7 +100,7 @@ td:first-child { white-space: nowrap; }
     <li>
       <h3>Get the branch</h3>
       <p>In PowerShell, in the folder where the project should live:</p>
-      <div class="code"><pre>git clone -b Version-2 https://github.com/Pitt-Spike/SpikeInterface.git
+      <div class="code"><pre>git clone -b Version-2 https://github.com/Faib-Labs/SpikeInterface.git
 cd SpikeInterface</pre><button class="copy" aria-label="Copy clone commands">Copy</button></div>
       <p>Already cloned? Update it instead:</p>
       <div class="code"><pre>git fetch origin
